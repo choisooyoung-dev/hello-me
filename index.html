@@ -79,6 +79,23 @@
   .kw b { font-weight:600; margin-left:4px; color: var(--muted); font-size:13px; }
   dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--ink); padding:20px; width:min(360px, 90vw); }
   dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog.sheet { width:min(420px, 92vw); max-height:85vh; overflow:auto; }
+  .menuhead { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .x { border:0; background:none; color:var(--muted); font-size:16px; cursor:pointer; padding:4px 6px; }
+  .menu { display:flex; flex-direction:column; gap:10px; }
+  .menu > button { text-align:left; border:1px solid var(--line); background:var(--bg); color:var(--ink); border-radius:10px; padding:12px 14px; font:inherit; cursor:pointer; }
+  .menurow { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--line); border-radius:10px; padding:8px 8px 8px 14px; }
+  .menusec { border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .menusec h3 { margin:0 0 6px; font-size:14px; }
+  .seg { display:flex; gap:4px; }
+  .seg button { border:1px solid var(--line); background:var(--card); color:var(--muted); border-radius:8px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  .seg button.on { color:var(--accent); border-color:var(--accent); }
+  .tip { position:relative; margin-top:12px; padding:12px 34px 12px 14px; border-radius:10px; background: color-mix(in srgb, var(--accent) 10%, transparent); border:1px solid color-mix(in srgb, var(--accent) 30%, transparent); font-size:13px; line-height:1.6; }
+  .tip .badge { display:inline-block; font-size:11px; font-weight:700; color:#fff; background:var(--accent); border-radius:999px; padding:1px 8px; margin-bottom:4px; }
+  .tip .x { position:absolute; top:6px; right:4px; font-size:13px; }
+  .tip p { margin:0; }
+  #tipsAll .tip { padding-right:14px; }
+  #tipsAll .tip .when { color:var(--muted); font-size:12px; margin-left:6px; }
   /* 카드 너비에 맞춰 칸 크기가 정해진다: 요일 글자 칸 + 26주 */
   .grass { display:grid; grid-auto-flow:column; grid-template-columns: 18px repeat(26, minmax(0, 1fr)); grid-template-rows: 14px repeat(7, auto); gap:2px; font-size:10px; color:var(--muted); }
   .grass .ml { white-space:nowrap; overflow:visible; line-height:14px; }
@@ -128,12 +145,12 @@
 </head>
 <body>
 <main>
-  <div class="top"><h1>Hello, Me</h1><button class="theme" id="themeBtn"></button></div>
+  <div class="top"><h1>Hello, Me</h1><button class="theme" id="menuBtn" aria-label="메뉴">☰ 메뉴</button></div>
 
   <nav>
     <button id="tabWrite" class="on">기록</button>
     <button id="tabTodo">할 일·일정</button>
-    <button id="tabView">모아 보기</button>
+    <button id="tabView">모아보기</button>
   </nav>
 
   <section id="write">
@@ -171,6 +188,7 @@
     <div class="card">
       <h2>할 일</h2>
       <div class="daynav"><button id="prevDay">◀</button><b id="todoDay"></b><button id="nextDay">▶</button><button id="toToday">오늘</button></div>
+      <div id="todoTip"></div>
       <div class="addrow"><input id="todoText" placeholder="할 일 적고 Enter"><button id="todoAdd">추가</button></div>
       <div class="msg" id="todoMsg"></div>
       <ul class="list todos" id="todoList"></ul>
@@ -181,6 +199,28 @@
     </div>
   </section>
 
+  <dialog id="menuDlg" class="sheet">
+    <div class="menuhead"><h2 style="margin:0">메뉴</h2><button class="x" id="menuClose" aria-label="닫기">✕</button></div>
+    <div class="menu">
+      <button id="tipsBtn">💡 팁 모아보기</button>
+      <div class="menurow"><span>화면</span><div class="seg" id="themeSeg"></div></div>
+      <div class="menusec">
+        <h3>내 기록 파일</h3>
+        <p class="muted" style="margin:0 0 10px;font-size:13px">기기를 바꿀 땐 내보내기 한 파일을 불러오기 하세요. 불러오기는 이미 있는 기록과 합쳐요.</p>
+        <div class="btns" style="margin-top:0">
+          <button class="sub2" id="exportBtn">내보내기</button>
+          <button class="sub2" id="importBtn">불러오기</button>
+          <button class="sub2 danger" id="wipeBtn">전부 지우기</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+        <div class="msg" id="fileMsg"></div>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="tipsDlg" class="sheet">
+    <div class="menuhead"><h2 style="margin:0">팁 모아보기</h2><button class="x" id="tipsClose" aria-label="닫기">✕</button></div>
+    <div id="tipsAll"></div>
+  </dialog>
   <dialog id="moveDlg">
     <form method="dialog">
       <h2 style="margin:0 0 12px">이동</h2>
@@ -200,7 +240,7 @@
     <div class="card">
       <h2>지난주 → 이번 주</h2>
       <div id="weekGoal"></div>
-      <p class="muted" style="margin:10px 0 0;font-size:12px">이번 주 목표 = 지난주에 실제로 한 만큼</p>
+      <div id="weekTip"></div>
     </div>
     <div class="ranges" id="ranges"></div>
     <div class="card">
@@ -220,17 +260,6 @@
     <div class="card"><h2>감정별 횟수</h2><div id="dist"></div></div>
     <div class="card"><h2>요일별</h2><div class="grid" id="byDay"></div></div>
     <div class="card"><h2>기록</h2><ul class="list" id="all"></ul></div>
-    <div class="card">
-      <h2>내 기록 파일</h2>
-      <p class="muted" style="margin:0 0 12px">기기를 바꿀 땐 내보내기 한 파일을 불러오기 하세요. 불러오기는 이미 있는 기록과 합쳐요.</p>
-      <div class="btns">
-        <button class="sub2" id="exportBtn">내보내기</button>
-        <button class="sub2" id="importBtn">불러오기</button>
-        <button class="sub2 danger" id="wipeBtn">전부 지우기</button>
-      </div>
-      <input type="file" id="importFile" accept="application/json,.json" hidden>
-      <div class="msg" id="fileMsg"></div>
-    </div>
   </section>
 </main>
 
@@ -251,7 +280,7 @@ const $ = (id) => document.getElementById(id);
 let picked = null;
 let pickedTags = new Set();
 let entries = [];
-let pmode = 'week'; // 모아 보기: 주별(week) / 월별(month)
+let pmode = 'week'; // 모아보기: 주별(week) / 월별(month)
 let pfrom = null;  // 보고 있는 주의 월요일, 또는 달의 1일
 
 function canSave() { $('save').disabled = !(picked || pickedTags.size); }
@@ -559,6 +588,70 @@ function render() {
 }
 
 let weeksData = {};
+// 팁. 모아보기의 「지난주 → 이번 주」 칸 아래에 그때 맞는 팁 하나를 보여 준다. ✕ 로 닫으면 다시 안 보인다
+// (진행률 팁은 그 주만 닫힘). 메뉴 → 팁 모아보기에서 전부 볼 수 있다.
+const TIPS = [
+  { id: 'first', when: '첫 주', text: [
+    '이번 주 목표를 세울 때 지난주에 한 만큼만 세워 보세요.',
+    '만약 아무것도 하지 않았으면 이번 주도 아무것도 하지 말아 보세요.',
+    '하고 싶은 건 조금이라도 거부감이 들면 진행하지 말고, 정말 하고 싶을 때만 해 보아요.',
+    '나와 친해지면 나의 목표를 세우고 앞으로 나아가는 데에 도움이 됩니다.',
+  ] },
+  { id: 'high', when: '할 일 진행률이 높을 때', text: [
+    '잘하고 있어요.',
+    '하지만 너무 할 일이 많아서 뭐든 할 수 있을 때 너무 많은 일을 하면 힘들 수 있어요.',
+    '나를 잘 관찰하며 페이스 조절해 보세요.',
+    '명심하세요! 거부감이 조금이라도 들면 당장 중단합시다!',
+  ] },
+  { id: 'goal', when: '평소', text: ['이번 주 목표 = 지난주에 실제로 한 만큼'] },
+  // 아래는 할 일 칸 위에 나오는 팁 (지난주 할 일·감정을 보고 고름, 닫기 없음)
+  { id: 'plan-new', when: '할 일 칸 · 처음', text: ['할 일을 추가해 보세요. 다 못 해도 괜찮아요.'] },
+  { id: 'plan-low', when: '할 일 칸 · 지난주 감정이 낮았을 때', text: ['지난주에 힘든 기록이 많았어요.', '아무것도 하지 않아도 괜찮아요. 하고 싶은 것들만 추가해 보아요.'] },
+  { id: 'plan-less', when: '할 일 칸 · 지난주 할 일을 절반도 못 했을 때', text: ['저번 주 일정을 보니 할 일을 줄여도 될 거 같아요.', '아무것도 하지 않아도 괜찮아요. 하고 싶은 것들만 추가해 보아요.'] },
+  { id: 'plan-more', when: '할 일 칸 · 지난주 할 일을 다 하고 감정도 괜찮았을 때', text: ['저번 주 일정을 보니 할 일을 조금 늘려도 될 거 같아요.', '그래도 거부감이 들면 하지 않아도 괜찮아요.'] },
+  { id: 'plan', when: '할 일 칸 · 평소', text: ['아무것도 하지 않아도 괜찮아요. 하고 싶은 것들만 추가해 보아요.'] },
+];
+const NEG_KW = ['짜증', '화남', '슬픔', '우울', '불안', '피곤', '안 좋음', '힘듦'];
+// 할 일 칸 위 팁: 지난주(월~일)의 할 일 완료율, 감정 평균, 감정 키워드로 고른다.
+//  처음(이번 주 전에 할 일이 없음) → plan-new / 감정 평균 2.5 이하 또는 부정 키워드가 더 많음 → plan-low
+//  완료율 50% 미만 → plan-less / 다 함 + 감정 3 이상 → plan-more / 나머지 → plan
+function renderTodoTip() {
+  if (!weeksData || !weeksData.lastWeek || !$('todoTip')) return;
+  const l = weeksData.lastWeek, t = weeksData.thisWeek;
+  const es = entries.filter((x) => x.date >= l.from && x.date <= l.to);
+  const vals = es.filter((x) => x.value).map((x) => x.value);
+  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  let neg = 0, pos = 0;
+  for (const x of es) for (const k of keywordsOf(x.text)) NEG_KW.includes(k) ? neg++ : pos++;
+  const td = l.todo || { done: 0, total: 0 };
+  const rate = td.total ? td.done / td.total : null;
+  const low = (avg !== null && avg <= 2.5) || (neg >= 2 && neg > pos);
+  const id = !todos.some((x) => x.date < t.from) ? 'plan-new'
+    : low ? 'plan-low'
+    : rate !== null && rate < 0.5 ? 'plan-less'
+    : rate === 1 && (avg === null || avg >= 3) ? 'plan-more'
+    : 'plan';
+  const why = [td.total ? `지난주 할 일 ${td.done}/${td.total}` : '', avg !== null ? `감정 평균 ${nearest(avg).name}` : '', neg ? `힘든 말 ${neg}번` : '']
+    .filter(Boolean).join(' · ');
+  const tip = TIPS.find((x) => x.id === id);
+  $('todoTip').innerHTML = `<div class="tip" style="margin:0 0 12px;padding-right:14px"><span class="badge">Tip</span><p>${tip.text.map(esc).join('<br>')}</p>${why && id !== 'plan-new' ? `<p class="muted" style="font-size:12px;margin-top:4px">${why}</p>` : ''}</div>`;
+}
+const TIP_KEY = 'helloMe.tipsClosed';
+const closedTips = () => { try { return JSON.parse(localStorage.getItem(TIP_KEY)) || []; } catch { return []; } };
+function renderTip(l, t) {
+  const first = !entries.some((x) => x.date < t.from) && !(l.todo && l.todo.total);
+  const high = t.todo && t.todo.total >= 3 && t.todo.done / t.todo.total >= 0.8;
+  const pick = [first && ['first', 'first'], high && ['high', `high:${t.from}`], ['goal', 'goal']]
+    .filter(Boolean).find(([, key]) => !closedTips().includes(key));
+  if (!pick) { $('weekTip').innerHTML = ''; return; }
+  const [id, key] = pick;
+  const tip = TIPS.find((x) => x.id === id);
+  $('weekTip').innerHTML = `<div class="tip"><span class="badge">Tip</span><button class="x" aria-label="팁 닫기">✕</button><p>${tip.text.map(esc).join('<br>')}</p></div>`;
+  $('weekTip').querySelector('.x').onclick = () => {
+    localStorage.setItem(TIP_KEY, JSON.stringify([...closedTips(), key]));
+    renderTip(l, t);
+  };
+}
 function renderWeekGoal() {
   const l = weeksData.lastWeek, t = weeksData.thisWeek;
   if (!l || !t) return;
@@ -568,6 +661,8 @@ function renderWeekGoal() {
     ['감정 평균', mood(l), mood(t)],
   ].map((c) => `<tr><th>${c[0]}</th><td>${c[1]}</td><td>${c[2]}</td></tr>`).join('');
   $('weekGoal').innerHTML = `<table class="r"><tr><th></th><th>지난주 ${mdDay(l.from)}~${mdDay(l.to)}</th><th>이번 주 (${t.day}/7일)</th></tr>${rows}</table>`;
+  renderTip(l, t);
+  renderTodoTip();
 }
 
 async function load() {
@@ -643,6 +738,7 @@ $('grass').onclick = (ev) => {
 async function loadTodos() {
   const j = await local('/api/todos').then((r) => r.json());
   todos = j.todos; todoWeeksData = j.weeks;
+  renderTodoTip();
   events = await local('/api/events').then((r) => r.json());
   renderTodos();
   render();
@@ -817,14 +913,28 @@ $('nowP').onclick = () => { pfrom = periodNow(); render(); };
 // 테마 버튼: 자동 → 라이트 → 다크 → 자동
 const THEMES = [['auto', '🌗 자동'], ['light', '☀️ 라이트'], ['dark', '🌙 다크']];
 function themeNow() { return document.documentElement.dataset.theme || 'auto'; }
-function showTheme() { $('themeBtn').textContent = THEMES.find((x) => x[0] === themeNow())[1]; }
-$('themeBtn').onclick = () => {
-  const next = THEMES[(THEMES.findIndex((x) => x[0] === themeNow()) + 1) % THEMES.length][0];
+function showTheme() {
+  $('themeSeg').innerHTML = THEMES.map(([k, label]) => `<button data-theme="${k}" class="${k === themeNow() ? 'on' : ''}">${label}</button>`).join('');
+}
+$('themeSeg').onclick = (ev) => {
+  const next = ev.target.dataset && ev.target.dataset.theme;
+  if (!next) return;
   if (next === 'auto') { delete document.documentElement.dataset.theme; localStorage.removeItem('helloMe.theme'); }
   else { document.documentElement.dataset.theme = next; localStorage.setItem('helloMe.theme', next); }
   showTheme();
 };
 showTheme();
+
+// 메뉴
+$('menuBtn').onclick = () => $('menuDlg').showModal();
+$('menuClose').onclick = () => $('menuDlg').close();
+$('tipsClose').onclick = () => $('tipsDlg').close();
+$('tipsBtn').onclick = () => {
+  $('tipsAll').innerHTML = TIPS.map((t) => `<div class="tip"><span class="badge">Tip</span><span class="when">${t.when}</span><p>${t.text.map(esc).join('<br>')}</p></div>`).join('');
+  $('menuDlg').close();
+  $('tipsDlg').showModal();
+};
+for (const d of document.querySelectorAll('dialog.sheet')) d.onclick = (ev) => { if (ev.target === d) d.close(); };
 fillNow();
 loadTags();
 load();
