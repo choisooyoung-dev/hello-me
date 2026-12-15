@@ -74,29 +74,18 @@ function todoStats(list) {
   const n = (s) => list.filter((x) => x.status === s).length;
   return { total: list.length, done: n('done'), notDone: n('notDone'), open: n('open') };
 }
-// 1회차 시작 = 처음 기록한 날 (그 뒤에 지난 날짜를 넣어도 밀리지 않게 저장해 둔다)
-function startDay() {
-  if (!db.start && db.entries.length) { db.start = today(); saveDb(); }
-  return db.start || null;
+// 주 단위 (월~일): 지난주에 실제로 한 만큼이 이번 주 목표
+function weekStats(from) {
+  const to = plusDays(from, 6);
+  const inR = (xs) => xs.filter((x) => x.date >= from && x.date <= to);
+  return { from, to, ...stats(inR(db.entries)), todo: todoStats(inR(db.todos)) };
 }
-function rounds() {
-  const start = startDay();
-  if (!start) return { start: null, rounds: [] };
-  const es = db.entries, ts = db.todos, t = today(), out = [];
-  for (let n = 1; ; n++) {
-    const from = plusDays(start, (n - 1) * 14);
-    if (from > t) break;
-    const mid = plusDays(from, 7), to = plusDays(from, 13);
-    const inR = (a, b) => es.filter((x) => x.date >= a && x.date <= b);
-    const todoR = (a, b) => todoStats(ts.filter((x) => x.date >= a && x.date <= b));
-    out.push({
-      n, from, to, reportDay: plusDays(from, 14), finished: t > to,
-      day: Math.min(Math.round((Date.parse(t) - Date.parse(from)) / D_MS) + 1, 14),
-      observe: { from, to: plusDays(from, 6), ...stats(inR(from, plusDays(from, 6))), todo: todoR(from, plusDays(from, 6)) },
-      act: { from: mid, to, ...stats(inR(mid, to)), todo: todoR(mid, to) },
-    });
-  }
-  return { start, rounds: out };
+function weeks() {
+  const t = today(), cur = mondayOf(t);
+  return {
+    thisWeek: { ...weekStats(cur), day: Math.round((Date.parse(t) - Date.parse(cur)) / D_MS) + 1 },
+    lastWeek: weekStats(plusDays(cur, -7)),
+  };
 }
 function mondayOf(ymd) { const d = new Date(ymd + 'T00:00:00Z').getUTCDay(); return plusDays(ymd, -((d + 6) % 7)); }
 function todoWeeks() {
@@ -124,9 +113,9 @@ function handle(method, url, body) {
     if (method === 'POST') { db.entries.push({ id: newId(), ...validate(body) }); }
     else if (method === 'PUT') { const i = findIn(db.entries, body.id); db.entries[i] = { id: body.id, ...validate(body) }; }
     else if (method === 'DELETE') { db.entries.splice(findIn(db.entries, body.id), 1); }
-    startDay(); saveDb(); return { saved: true, pushed: true };
+    saveDb(); return { saved: true, pushed: true };
   }
-  if (url === '/api/rounds') return rounds();
+  if (url === '/api/weeks') return weeks();
   if (url === '/api/todos') {
     if (method === 'GET') return { todos: todosOut(), weeks: todoWeeks() };
     if (method === 'POST') {
@@ -187,7 +176,6 @@ function importJson(text) {
   for (const e of j.entries) if (okId(e.id)) { try { db.entries.push({ id: e.id, ...validate({ ...e, text: String(e.text || '').replace(/<br>/g, '\n') }) }); n++; } catch {} }
   for (const t of j.todos) if (okId(t.id) && TODO_ST[t.status]) { db.todos.push({ id: t.id, seq: Number(t.seq) || Date.now(), date: checkDate(t.date), status: t.status, time: /^\d\d:\d\d$/.test(t.time) ? t.time : '', text: cleanText(t.text, ' '), at: /^\d\d:\d\d$/.test(t.at) ? t.at : '' }); n++; }
   for (const v of j.events || []) if (okId(v.id)) { try { db.events.push({ id: v.id, ...checkEvent(v) }); n++; } catch {} }
-  if (j.start && (!db.start || j.start < db.start)) db.start = checkDate(j.start);
   saveDb();
   return n;
 }
