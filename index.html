@@ -95,7 +95,9 @@
   .grass-legend { display:flex; align-items:center; gap:4px; justify-content:flex-end; margin-top:10px; font-size:12px; }
   .grass-legend span { margin:0 4px; }
   .grass-legend i { cursor:default; }
-  .donut { display:flex; align-items:center; gap:24px; }
+  .overview { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:16px; margin-top:16px; align-items:start; }
+  .overview .row { margin:0; }
+  .donut { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
   .donut .legend { display:flex; flex-direction:column; gap:8px; font-size:14px; }
   .donut .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:middle; }
   .donut .legend b { margin-left:4px; }
@@ -203,10 +205,13 @@
     <div class="ranges" id="ranges"></div>
     <div class="card">
       <div class="daynav"><button id="prevP">◀</button><b id="pTitle"></b><button id="nextP">▶</button><button id="nowP">지금</button></div>
-      <div id="summary"></div>
+      <div class="overview">
+        <div><h2>감정</h2><div id="summary"></div></div>
+        <div><h2>할 일</h2><div id="facts"></div></div>
+      </div>
+      <h2 style="margin-top:20px">감정 키워드 TOP 5</h2>
+      <div id="kw"></div>
     </div>
-    <div class="card"><h2>감정 키워드 TOP 5</h2><div id="kw"></div></div>
-    <div class="card"><h2>할 일</h2><div id="facts"></div></div>
     <div class="card">
       <h2>할 일 잔디 (최근 26주)</h2>
       <div class="grass" id="grass"></div>
@@ -493,7 +498,7 @@ function donut(done, total) {
   if (!total) return '<p class="muted" style="margin:0">할 일 없음</p>';
   const r = 42, c = 2 * Math.PI * r, d = (done / total) * c;
   return `<div class="donut">
-    <svg viewBox="0 0 100 100" width="120" height="120" role="img" aria-label="완료 ${done}개, 미완료 ${total - done}개">
+    <svg viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="완료 ${done}개, 미완료 ${total - done}개">
       <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--line)" stroke-width="14"/>
       ${done ? `<circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--accent)" stroke-width="14" stroke-dasharray="${d} ${c - d}" transform="rotate(-90 50 50)"/>` : ''}
       <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="18" font-weight="600" fill="var(--ink)">${done}/${total}</text>
@@ -530,7 +535,7 @@ function render() {
   const list = inR.filter((x) => x.value);
   $('all').innerHTML = inR.length ? [...inR].reverse().map((x) => li(x, true)).join('') : '<li class="muted">없음</li>';
   if (!list.length) {
-    $('summary').innerHTML = '<p class="muted">감정 기록 없음</p>';
+    $('summary').innerHTML = '<p class="muted" style="margin:0">감정 기록 없음</p>';
     $('dist').innerHTML = $('byDay').innerHTML = '';
     return;
   }
