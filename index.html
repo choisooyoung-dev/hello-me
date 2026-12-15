@@ -668,12 +668,36 @@ const TIPS = [
     '명심하세요! 거부감이 조금이라도 들면 당장 중단합시다!',
   ] },
   { id: 'goal', when: '평소', text: ['이번 주 목표 = 지난주에 실제로 한 만큼'] },
-  // 아래는 할 일 칸 위에 나오는 팁 (지난주 할 일·감정을 보고 고름, 닫기 없음)
-  { id: 'plan-new', when: '할 일 칸 · 처음', text: ['할 일을 추가해 보세요. 다 못 해도 괜찮아요.'] },
-  { id: 'plan-low', when: '할 일 칸 · 지난주 감정이 낮았을 때', text: ['지난주에 힘든 기록이 많았어요.', '아무것도 하지 않아도 괜찮아요. 하고 싶은 것들만 추가해 보아요.'] },
-  { id: 'plan-less', when: '할 일 칸 · 지난주 할 일을 절반도 못 했을 때', text: ['저번 주 일정을 보니 할 일을 줄여도 될 거 같아요.', '아무것도 하지 않아도 괜찮아요. 하고 싶은 것들만 추가해 보아요.'] },
-  { id: 'plan-more', when: '할 일 칸 · 지난주 할 일을 다 하고 감정도 괜찮았을 때', text: ['저번 주 일정을 보니 할 일을 조금 늘려도 될 거 같아요.', '그래도 거부감이 들면 하지 않아도 괜찮아요.'] },
-  { id: 'plan', when: '할 일 칸 · 평소', text: ['아무것도 하지 않아도 괜찮아요. 하고 싶은 것들만 추가해 보아요.'] },
+  // 아래는 할 일 칸 위에 나오는 팁 (지난주 할 일·감정을 보고 고름, 닫기 없음). 경우마다 여러 개 중 날짜로 하나
+  { id: 'plan-new', when: '할 일 칸 · 처음', variants: [
+    ['할 일을 추가해 보세요. 다 못 해도 괜찮아요.'],
+    ['오늘 하고 싶은 일 하나만 적어 보세요.', '작은 것도 좋아요.'],
+    ['할 일은 없어도 괜찮아요.', '적고 싶은 게 생기면 그때 적어 보아요.'],
+  ] },
+  { id: 'plan-low', when: '할 일 칸 · 지난주 감정이 낮았을 때', variants: [
+    ['아무것도 하지 않아도 괜찮아요. 하고 싶은 것들만 추가해 보아요.'],
+    ['이번 주는 쉬어 가도 괜찮아요.', '나를 먼저 돌봐 주세요.'],
+    ['할 일을 꼭 채우지 않아도 돼요.', '오늘 나에게 필요한 게 뭔지 먼저 들여다봐요.'],
+    ['힘들 땐 할 일을 비워 두는 것도 할 일이에요.'],
+  ] },
+  { id: 'plan-less', when: '할 일 칸 · 지난주 할 일을 절반도 못 했을 때', variants: [
+    ['저번 주 일정을 보니 할 일을 줄여도 될 거 같아요.', '아무것도 하지 않아도 괜찮아요. 하고 싶은 것들만 추가해 보아요.'],
+    ['할 일을 조금만 적어 보세요.', '하나를 해내는 것도 충분해요.'],
+    ['못 한 건 괜찮아요.', '이번 주는 정말 하고 싶은 것만 골라 보아요.'],
+    ['할 일이 많으면 마음이 무거워져요.', '꼭 하고 싶은 것 하나만 남겨 보세요.'],
+  ] },
+  { id: 'plan-more', when: '할 일 칸 · 지난주 할 일을 다 하고 감정도 괜찮았을 때', variants: [
+    ['저번 주 일정을 보니 할 일을 조금 늘려도 될 거 같아요.', '그래도 거부감이 들면 하지 않아도 괜찮아요.'],
+    ['요즘 잘 해내고 있어요.', '해 보고 싶던 것 하나를 더 적어 봐도 좋아요.'],
+    ['여유가 있다면 새로운 걸 하나 시도해 보세요.', '거부감이 들면 바로 멈춰도 돼요.'],
+    ['잘하고 있어요.', '늘리더라도 조금씩, 나를 살피면서 해 보아요.'],
+  ] },
+  { id: 'plan', when: '할 일 칸 · 평소', variants: [
+    ['아무것도 하지 않아도 괜찮아요. 하고 싶은 것들만 추가해 보아요.'],
+    ['지난주만큼만 적어 보세요.', '그 정도면 충분해요.'],
+    ['하고 싶은 마음이 드는 일부터 적어 보아요.'],
+    ['거부감이 드는 일은 오늘 할 일에서 빼도 괜찮아요.'],
+  ] },
 ];
 const NEG_KW = ['짜증', '화남', '슬픔', '우울', '불안', '피곤', '안 좋음', '힘듦'];
 // 할 일 칸 위 팁: 지난주(월~일)의 할 일 완료율, 감정 평균, 감정 키워드로 고른다.
@@ -695,10 +719,10 @@ function renderTodoTip() {
     : rate !== null && rate < 0.5 ? 'plan-less'
     : rate === 1 && (avg === null || avg >= 3) ? 'plan-more'
     : 'plan';
-  const why = [td.total ? `지난주 할 일 ${td.done}/${td.total}` : '', avg !== null ? `감정 평균 ${nearest(avg).name}` : '', neg ? `힘든 말 ${neg}번` : '']
-    .filter(Boolean).join(' · ');
-  const tip = TIPS.find((x) => x.id === id);
-  $('todoTip').innerHTML = `<div class="tip" style="margin:0 0 12px;padding-right:14px"><span class="badge">Tip</span><p>${tip.text.map(esc).join('<br>')}</p>${why && id !== 'plan-new' ? `<p class="muted" style="font-size:12px;margin-top:4px">${why}</p>` : ''}</div>`;
+  // 오늘 날짜로 고른다: 같은 날엔 같은 팁, 날마다 바뀜
+  const vs = TIPS.find((x) => x.id === id).variants;
+  const text = vs[Math.floor(Date.parse(todayKST()) / 86400000) % vs.length];
+  $('todoTip').innerHTML = `<div class="tip" style="margin:0 0 12px;padding-right:14px"><span class="badge">Tip</span><p>${text.map(esc).join('<br>')}</p></div>`;
 }
 const TIP_KEY = 'helloMe.tipsClosed';
 const closedTips = () => { try { return JSON.parse(localStorage.getItem(TIP_KEY)) || []; } catch { return []; } };
@@ -1048,7 +1072,7 @@ $('menuClose').onclick = () => $('menuDlg').close();
 $('tipsClose').onclick = () => $('tipsDlg').close();
 $('allClose').onclick = () => $('allDlg').close();
 $('tipsBtn').onclick = () => {
-  $('tipsAll').innerHTML = TIPS.map((t) => `<div class="tip"><span class="badge">Tip</span><span class="when">${t.when}</span><p>${t.text.map(esc).join('<br>')}</p></div>`).join('');
+  $('tipsAll').innerHTML = TIPS.flatMap((t) => (t.variants || [t.text]).map((text) => `<div class="tip"><span class="badge">Tip</span><span class="when">${t.when}</span><p>${text.map(esc).join('<br>')}</p></div>`)).join('');
   $('menuDlg').close();
   $('tipsDlg').showModal();
 };
