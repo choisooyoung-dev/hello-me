@@ -160,7 +160,6 @@
     <div class="card">
       <div class="daynav"><button id="prevMonth">◀</button><b id="calTitle"></b><button id="nextMonth">▶</button></div>
       <div class="cal" id="cal"></div>
-      <p class="muted" style="margin:8px 0 0;font-size:12px">칸: 그날 감정 · <span class="dot"></span>일정 수 · 할 일 함/전체</p>
     </div>
     <div class="card">
       <h2>일정</h2>
@@ -678,13 +677,27 @@ async function evSend(method, body) {
   await loadTodos();
   return true;
 }
-$('evH').innerHTML = '<option value="">--</option>' + Array.from({ length: 24 }, (_, i) => `<option>${pad(i)}</option>`).join('');
-$('evM').innerHTML = Array.from({ length: 12 }, (_, i) => `<option>${pad(i * 5)}</option>`).join('');
+// 시·분 칸: 둘 다 -- 로 시작. 시를 고르면 분이 00 이 되고, 시를 -- 로 돌리면 분도 -- (시간 없음)
+function timePair(h, m) {
+  $(h).innerHTML = '<option value="">--</option>' + Array.from({ length: 24 }, (_, i) => `<option>${pad(i)}</option>`).join('');
+  $(m).innerHTML = '<option value="">--</option>' + Array.from({ length: 12 }, (_, i) => `<option>${pad(i * 5)}</option>`).join('');
+  const sync = () => {
+    if (!$(h).value) { $(m).value = ''; $(m).disabled = true; }
+    else { $(m).disabled = false; if (!$(m).value) $(m).value = '00'; }
+  };
+  $(h).onchange = sync;
+  sync();
+  return {
+    get value() { return $(h).value ? `${$(h).value}:${$(m).value || '00'}` : ''; },
+    set value(v) { const [hh, mm] = (v || ':').split(':'); $(h).value = hh || ''; $(m).value = mm ? pad(Math.round(Number(mm) / 5) * 5 % 60) : ''; sync(); },
+  };
+}
+const evTime = timePair('evH', 'evM');
 async function addEvent() {
   const title = $('evTitle').value.trim();
   if (!title) return;
-  const time = $('evH').value ? `${$('evH').value}:${$('evM').value}` : '';
-  if (await evSend('POST', { date: todoDate, time, title })) { $('evTitle').value = ''; $('evH').value = ''; $('evM').value = '00'; }
+  const time = evTime.value;
+  if (await evSend('POST', { date: todoDate, time, title })) { $('evTitle').value = ''; evTime.value = ''; }
   $('evTitle').focus();
 }
 $('evAdd').onclick = addEvent;
@@ -753,23 +766,19 @@ $('todoList').onclick = (ev) => {
 };
 
 // ───── 이동 창: 날짜·시간 고르기 (할 일·일정 같이) ─────
-$('moveH').innerHTML = '<option value="">--</option>' + Array.from({ length: 24 }, (_, i) => `<option>${pad(i)}</option>`).join('');
-$('moveM').innerHTML = Array.from({ length: 12 }, (_, i) => `<option>${pad(i * 5)}</option>`).join('');
+const moveTime = timePair('moveH', 'moveM');
 let moveDone = null;
 function openMove(x, done) {
   $('moveWhat').textContent = x.text || x.title;
   $('moveDate').value = x.date;
-  const [h, m] = (x.time || ':').split(':');
-  $('moveH').value = h || '';
-  const mm = m ? pad(Math.round(Number(m) / 5) * 5 % 60) : '00';
-  $('moveM').value = mm;
+  moveTime.value = x.time;
   moveDone = done;
   $('moveDlg').returnValue = '';
   $('moveDlg').showModal();
 }
 $('moveDlg').onclose = () => {
   if ($('moveDlg').returnValue !== 'ok' || !moveDone || !$('moveDate').value) return;
-  const time = $('moveH').value ? `${$('moveH').value}:${$('moveM').value}` : '';
+  const time = moveTime.value;
   const date = $('moveDate').value;
   moveDone(date, time);
   moveDone = null;
