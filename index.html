@@ -18,7 +18,8 @@
   :root[data-theme="dark"] { --bg:#1c1b1a; --card:#262524; --ink:#eee; --muted:#9a948e; --line:#3a3836; --accent:#8fb896; color-scheme: dark; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --bg:#1c1b1a; --card:#262524; --ink:#eee; --muted:#9a948e; --line:#3a3836; --accent:#8fb896; color-scheme: dark; } }
   .top { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
-  .top h1 { margin:0; }
+  .top h1 { margin:0; display:flex; align-items:center; gap:8px; }
+  .top h1 img { width:28px; height:28px; border-radius:7px; }
   .theme { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:6px 12px; font:inherit; font-size:13px; cursor:pointer; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Pretendard", sans-serif; background:var(--bg); color:var(--ink); }
@@ -190,7 +191,7 @@
 </head>
 <body>
 <main>
-  <div class="top"><h1>Hello, Me</h1><button class="theme" id="menuBtn" aria-label="메뉴"><span class="mob">☰ 메뉴</span><span class="pc">⚙️ 설정</span></button></div>
+  <div class="top"><h1><img src="icons/icon.svg" alt="">Hello, Me</h1><button class="theme" id="menuBtn" aria-label="메뉴"><span class="mob">☰ 메뉴</span><span class="pc">⚙️ 설정</span></button></div>
   <div class="syncbar" id="syncBar" hidden><span id="syncText"></span><button id="syncGo">동기화</button></div>
 
   <nav>
