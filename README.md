@@ -10,7 +10,7 @@
 <p>
   <img src="docs/record.png" width="32%" alt="기록">
   <img src="docs/todo.png" width="32%" alt="할 일·일정">
-  <img src="docs/review.png" width="32%" alt="모아보기">
+  <img src="docs/review-light.png" width="32%" alt="모아보기">
 </p>
 
 PC에서는 한 화면에 모아보기, 기록, 할 일·일정이 나란히 보여요.
@@ -30,7 +30,7 @@ PC에서는 한 화면에 모아보기, 기록, 할 일·일정이 나란히 보
 - **구글 드라이브 동기화** — 구글 계정으로 연결하면 PC와 휴대폰에서 같은 기록을 봐요.
 - **라이트 · 다크 모드** — 메뉴 → 화면에서 자동 / 라이트 / 다크를 골라요.
 
-<img src="docs/grass.png" width="60%" alt="할 일 잔디">
+<img src="docs/grass-light.png" width="60%" alt="할 일 잔디">
 
 ## 사용법
 
