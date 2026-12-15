@@ -154,10 +154,10 @@
   .cal .m { font-size:15px; line-height:1; }
   .cal .k { font-size:10px; color:var(--muted); line-height:1.2; text-align:left; }
   .cal .dot { display:inline-block; width:6px; height:6px; border-radius:3px; background:var(--accent); margin-right:2px; }
-  .allday { display:inline-flex; align-items:center; gap:6px; margin:0 0 8px; font-size:14px; color:var(--ink); cursor:pointer; }
+  .allday { grid-column:5; grid-row:1 / span 2; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font-size:14px; color:var(--ink); cursor:pointer; }
   .allday input { width:16px; height:16px; margin:0; }
   .evrow { display:flex; gap:8px; flex-wrap:wrap; }
-  .evwhen { display:grid; grid-template-columns: auto 1fr auto auto; gap:8px; align-items:center; margin-bottom:8px; font-size:14px; color:var(--muted); }
+  .evwhen { display:grid; grid-template-columns: auto 1fr auto auto auto; gap:8px; align-items:center; margin-bottom:8px; font-size:14px; color:var(--muted); }
   .evwhen input[type=date] { min-width:0; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
   .evwhen select, #evDlg select { padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
   .carry { margin-top:12px; padding:12px 14px; border:1px dashed var(--line); border-radius:10px; font-size:14px; display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
@@ -211,9 +211,9 @@
       <h2>일정</h2>
       <div class="evwhen">
         <span>시작</span><input type="date" id="evDate"><select id="evH"></select><select id="evM"></select>
+        <label class="allday"><input type="checkbox" id="evAll"> 종일</label>
         <span>종료</span><input type="date" id="evEndDate"><select id="evEH"></select><select id="evEM"></select>
       </div>
-      <label class="allday"><input type="checkbox" id="evAll"> 종일</label>
       <div class="evrow"><input type="text" id="evTitle" placeholder="일정 적고 Enter"><button id="evAdd">추가</button></div>
       <div class="msg" id="evMsg"></div>
       <ul class="list todos" id="evList"></ul>
@@ -265,9 +265,9 @@
       <input type="text" id="evDlgTitle" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin-bottom:10px">
       <div class="evwhen">
         <span>시작</span><input type="date" id="evDlgDate" required><select id="evDlgH"></select><select id="evDlgM"></select>
+        <label class="allday"><input type="checkbox" id="evDlgAll"> 종일</label>
         <span>종료</span><input type="date" id="evDlgEndDate" required><select id="evDlgEH"></select><select id="evDlgEM"></select>
       </div>
-      <label class="allday"><input type="checkbox" id="evDlgAll"> 종일</label>
       <div class="msg" id="evDlgMsg"></div>
       <div class="btns">
         <button class="save" value="ok">저장</button>
