@@ -94,16 +94,17 @@ function todoWeeks() {
 }
 
 // 일정: 시작(날짜·시간) ~ 종료(날짜·시간) + 제목. 시간은 비워도 된다. 예전 일정(종료 없음)은 종료 = 시작 날짜.
-function checkEvent({ date, time, endDate, endTime, title }) {
+function checkEvent({ date, time, endDate, endTime, status, title }) {
   const t = cleanText(title, ' ');
   if (!t) throw new Error('일정 제목을 적어 줘');
   for (const x of [time, endTime]) if (x && !/^\d{2}:\d{2}$/.test(x)) throw new Error('시간 오류');
   date = checkDate(date);
   endDate = endDate ? checkDate(endDate) : date;
   if (endDate + (endTime || '') < date + (time || '')) throw new Error('종료가 시작보다 앞이에요');
-  return { date, time: time || '', endDate, endTime: endTime || '', title: t };
+  if (status && !['open', 'done'].includes(status)) throw new Error('상태 오류');
+  return { date, time: time || '', endDate, endTime: endTime || '', status: status || 'open', title: t };
 }
-const eventsOut = () => db.events.map((e) => ({ endDate: e.date, endTime: '', ...e })).sort((a, b) => (a.date + (a.time || '00:00')).localeCompare(b.date + (b.time || '00:00')) || (a.time ? 1 : 0) - (b.time ? 1 : 0));
+const eventsOut = () => db.events.map((e) => ({ endDate: e.date, endTime: '', status: 'open', ...e })).sort((a, b) => (a.date + (a.time || '00:00')).localeCompare(b.date + (b.time || '00:00')) || (a.time ? 1 : 0) - (b.time ? 1 : 0));
 
 // ── 바꾸기 ──
 function findIn(arr, id) { const i = arr.findIndex((x) => x.id === id); if (i < 0) throw new Error('찾을 수 없음 (새로고침)'); return i; }

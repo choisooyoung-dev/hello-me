@@ -142,7 +142,12 @@
   .todos .t.done { color: var(--muted); text-decoration: line-through; }
   .cal { display:grid; grid-template-columns: repeat(7, 1fr); gap:4px; }
   .cal .h { text-align:center; font-size:12px; color:var(--muted); padding:4px 0; }
-  .cal button { aspect-ratio: 1 / 1; min-height:44px; border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--ink); cursor:pointer; padding:4px; display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; font:inherit; font-size:13px; overflow:hidden; }
+  .cal button { min-height:72px; border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--ink); cursor:pointer; padding:4px; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:2px; font:inherit; font-size:13px; overflow:hidden; min-width:0; }
+  .cal .top1 { display:flex; align-items:center; gap:2px; width:100%; }
+  .cal .ev { display:block; width:100%; box-sizing:border-box; font-size:10px; line-height:1.35; padding:0 3px; border-radius:4px; background: color-mix(in srgb, var(--accent) 22%, transparent); color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left; }
+  .cal .ev.done { text-decoration: line-through; opacity:.55; }
+  .cal .more { font-size:10px; color:var(--muted); line-height:1.2; }
+  .cal .k { margin-top:auto; }
   .cal button.out { opacity:.35; }
   .cal button.today { border-color: var(--accent); }
   .cal button.sel { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); }
@@ -822,11 +827,12 @@ function renderCal() {
     if (i === 35 && d.slice(0, 7) !== calMonth) break;
     const ms = entries.filter((x) => x.date === d && x.value);
     const mood = ms.length ? nearest(ms.reduce((s, x) => s + x.value, 0) / ms.length).e : '';
-    const ev = events.filter((x) => x.date <= d && d <= (x.endDate || x.date)).length;
+    const evs = events.filter((x) => x.date <= d && d <= (x.endDate || x.date));
     const td = todos.filter((x) => x.date === d);
-    const k = [ev ? `<span class="dot"></span>${ev}` : '', td.length ? `${td.filter((x) => x.status === 'done').length}/${td.length}` : ''].filter(Boolean).join(' ');
+    const k = td.length ? `${td.filter((x) => x.status === 'done').length}/${td.length}` : '';
+    const evHtml = evs.slice(0, 2).map((x) => `<span class="ev ${x.status === 'done' ? 'done' : ''}">${esc(x.title)}</span>`).join('') + (evs.length > 2 ? `<span class="more">+${evs.length - 2}</span>` : '');
     const cls = [d.slice(0, 7) !== calMonth && 'out', d === t && 'today', d === todoDate && 'sel'].filter(Boolean).join(' ');
-    html += `<button class="${cls}" data-day="${d}"><span>${Number(d.slice(8))}</span><span class="m">${mood}</span><span class="k">${k}</span></button>`;
+    html += `<button class="${cls}" data-day="${d}"><span class="top1"><span>${Number(d.slice(8))}</span><span class="m">${mood}</span></span>${evHtml}<span class="k">${k}</span></button>`;
   }
   $('cal').innerHTML = html;
 }
@@ -839,7 +845,7 @@ function evWhen(x) {
 }
 function renderEvents() {
   const list = events.filter((x) => x.date <= todoDate && todoDate <= (x.endDate || x.date));
-  $('evList').innerHTML = list.length ? list.map((x) => `<li><span class="w" style="min-width:auto">${evWhen(x)}</span><span class="txt">${esc(x.title)}</span>
+  $('evList').innerHTML = list.length ? list.map((x) => `<li><input type="checkbox" class="ck" data-ev="${x.id}" data-ev-check="1" ${x.status === 'done' ? 'checked' : ''}><span class="w" style="min-width:auto">${evWhen(x)}</span><span class="txt t ${x.status === 'done' ? 'done' : ''}">${esc(x.title)}</span>
     <button class="mini" data-ev="${x.id}" data-ev-edit="1">수정</button><button class="mini" data-ev="${x.id}" data-ev-del="1">삭제</button></li>`).join('') : '<li class="muted">없음</li>';
   if (!$('evTitle').value) { $('evDate').value = todoDate; $('evEndDate').value = todoDate; }
 }
@@ -888,7 +894,7 @@ function openEvEdit(x) {
 $('evDlg').onclose = () => {
   const x = evEditing; evEditing = null;
   if ($('evDlg').returnValue !== 'ok' || !x || !$('evDlgTitle').value.trim()) return;
-  evSend('PUT', { id: x.id, raw: x.raw, title: $('evDlgTitle').value.trim(), date: $('evDlgDate').value, time: dlgTime.value, endDate: $('evDlgEndDate').value, endTime: dlgEndTime.value });
+  evSend('PUT', { id: x.id, raw: x.raw, status: x.status, title: $('evDlgTitle').value.trim(), date: $('evDlgDate').value, time: dlgTime.value, endDate: $('evDlgEndDate').value, endTime: dlgEndTime.value });
 };
 $('evAdd').onclick = addEvent;
 $('evTitle').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) addEvent(); };
@@ -898,6 +904,7 @@ $('evList').onclick = (ev) => {
   if (!x) return;
   const key = { id: x.id, raw: x.raw };
   if (b.dataset.evDel) return confirm('삭제할까?') && evSend('DELETE', key);
+  if (b.dataset.evCheck) return evSend('PUT', { ...key, date: x.date, time: x.time, endDate: x.endDate, endTime: x.endTime, title: x.title, status: b.checked ? 'done' : 'open' });
   openEvEdit(x);
 };
 $('cal').onclick = (ev) => {
