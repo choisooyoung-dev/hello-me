@@ -1,5 +1,6 @@
-// 서버 대신 이 브라우저(localStorage)에 저장한다. 기록은 이 기기·이 브라우저 밖으로 나가지 않는다.
+// 서버 대신 이 브라우저(localStorage)에 저장한다. 구글 드라이브에 연결하면 sync.js 가 드라이브와 맞춘다.
 // 페이지 코드는 local('/api/...') 를 fetch 처럼 부른다.
+// 맞추기용: 항목마다 u(마지막으로 바꾼 시각 ms), 지운 항목은 gone[id] = 지운 시각, 태그는 tagAt / tagGone.
 const KEY = 'helloMe.v1';
 const MOOD_LIST = ['😫', '😞', '😐', '🙂', '😄']; // 값 1~5 (화면엔 숫자 안 보임)
 const TAG_LIST = ['할 일 함', '할 일 못 함']; // 기본 태그. 그 밖의 태그는 사용자가 만든다 (db.tags)
@@ -14,12 +15,15 @@ const D_MS = 86400e3;
 function loadDb() {
   try {
     const j = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (j && Array.isArray(j.entries) && Array.isArray(j.todos)) return { events: [], tags: [], ...j };
+    if (j && Array.isArray(j.entries) && Array.isArray(j.todos)) return { ...emptyDb(), ...j };
   } catch {}
-  return { entries: [], todos: [], events: [], tags: [] };
+  return emptyDb();
 }
+function emptyDb() { return { entries: [], todos: [], events: [], tags: [], gone: {}, tagAt: {}, tagGone: {} }; }
 let db = loadDb();
-function saveDb() { localStorage.setItem(KEY, JSON.stringify(db)); }
+// changed = 사용자가 바꾼 것 (드라이브에서 받아 온 것은 false)
+function saveDb(changed = true) { localStorage.setItem(KEY, JSON.stringify(db)); if (changed) window.onDbChanged?.(); }
+const stamp = () => Date.now();
 // 브라우저가 공간이 부족할 때 마음대로 지우지 않게 부탁 (지원하는 브라우저만)
 navigator.storage?.persist?.();
 
@@ -113,9 +117,9 @@ function findIn(arr, id) { const i = arr.findIndex((x) => x.id === id); if (i < 
 function handle(method, url, body) {
   if (url === '/api/entries') {
     if (method === 'GET') return entriesOut();
-    if (method === 'POST') { db.entries.push({ id: newId(), ...validate(body) }); }
-    else if (method === 'PUT') { const i = findIn(db.entries, body.id); db.entries[i] = { id: body.id, ...validate(body) }; }
-    else if (method === 'DELETE') { db.entries.splice(findIn(db.entries, body.id), 1); }
+    if (method === 'POST') { db.entries.push({ id: newId(), ...validate(body), u: stamp() }); }
+    else if (method === 'PUT') { const i = findIn(db.entries, body.id); db.entries[i] = { id: body.id, ...validate(body), u: stamp() }; }
+    else if (method === 'DELETE') { db.entries.splice(findIn(db.entries, body.id), 1); db.gone[body.id] = stamp(); }
     saveDb(); return { saved: true, pushed: true };
   }
   if (url === '/api/weeks') return weeks();
@@ -125,8 +129,8 @@ function handle(method, url, body) {
       if (!t) throw new Error('태그는 1~20자');
       if (method === 'POST') {
         if (TAG_LIST.includes(t) || db.tags.includes(t)) throw new Error('이미 있는 태그');
-        db.tags.push(t);
-      } else db.tags = db.tags.filter((x) => x !== t);
+        db.tags.push(t); db.tagAt[t] = stamp();
+      } else { db.tags = db.tags.filter((x) => x !== t); db.tagGone[t] = stamp(); }
       saveDb();
     }
     return { base: TAG_LIST, mine: db.tags };
@@ -134,7 +138,7 @@ function handle(method, url, body) {
   if (url === '/api/todos/carry') {
     const to = checkDate(body.to);
     let moved = 0;
-    for (const t of db.todos) if (t.status === 'open' && t.date < to) { t.date = to; t.seq = Date.now() + moved++; }
+    for (const t of db.todos) if (t.status === 'open' && t.date < to) { t.date = to; t.seq = Date.now() + moved++; t.u = stamp(); }
     saveDb(); return { saved: true, moved };
   }
   if (url === '/api/todos') {
@@ -142,7 +146,7 @@ function handle(method, url, body) {
     if (method === 'POST') {
       const text = cleanText(body.text, ' ');
       if (!text) throw new Error('할 일을 적어 줘');
-      db.todos.push({ id: newId(), seq: Date.now(), date: checkDate(body.date), time: '', status: 'open', text, at: '' });
+      db.todos.push({ id: newId(), seq: Date.now(), date: checkDate(body.date), time: '', status: 'open', text, at: '', u: stamp() });
     } else if (method === 'PUT') {
       const t = db.todos[findIn(db.todos, body.id)];
       if (body.status !== undefined) {
@@ -156,14 +160,15 @@ function handle(method, url, body) {
         if (body.time && !/^\d{2}:\d{2}$/.test(body.time)) throw new Error('시간 오류');
         t.time = body.time;
       }
-    } else if (method === 'DELETE') { db.todos.splice(findIn(db.todos, body.id), 1); }
+      t.u = stamp();
+    } else if (method === 'DELETE') { db.todos.splice(findIn(db.todos, body.id), 1); db.gone[body.id] = stamp(); }
     saveDb(); return { saved: true };
   }
   if (url === '/api/events') {
     if (method === 'GET') return eventsOut();
-    if (method === 'POST') db.events.push({ id: newId(), ...checkEvent(body) });
-    else if (method === 'PUT') { const i = findIn(db.events, body.id); db.events[i] = { id: body.id, ...checkEvent(body) }; }
-    else if (method === 'DELETE') db.events.splice(findIn(db.events, body.id), 1);
+    if (method === 'POST') db.events.push({ id: newId(), ...checkEvent(body), u: stamp() });
+    else if (method === 'PUT') { const i = findIn(db.events, body.id); db.events[i] = { id: body.id, ...checkEvent(body), u: stamp() }; }
+    else if (method === 'DELETE') { db.events.splice(findIn(db.events, body.id), 1); db.gone[body.id] = stamp(); }
     saveDb(); return { saved: true };
   }
   throw new Error('not found');
@@ -194,11 +199,32 @@ function importJson(text) {
   const okId = (id) => typeof id === 'string' && /^[\w.-]{1,64}$/.test(id) && !have.has(id) && !!have.add(id);
   const have = new Set([...db.entries, ...db.todos, ...db.events].map((x) => x.id));
   let n = 0;
-  for (const e of j.entries) if (okId(e.id)) { try { db.entries.push({ id: e.id, ...validate({ ...e, text: String(e.text || '').replace(/<br>/g, '\n') }) }); n++; } catch {} }
-  for (const t of j.todos) if (okId(t.id) && TODO_ST[t.status]) { db.todos.push({ id: t.id, seq: Number(t.seq) || Date.now(), date: checkDate(t.date), status: t.status, time: /^\d\d:\d\d$/.test(t.time) ? t.time : '', text: cleanText(t.text, ' '), at: /^\d\d:\d\d$/.test(t.at) ? t.at : '' }); n++; }
-  for (const v of j.events || []) if (okId(v.id)) { try { db.events.push({ id: v.id, ...checkEvent(v) }); n++; } catch {} }
-  for (const t of Array.isArray(j.tags) ? j.tags : []) { const x = cleanTag(t); if (x && !TAG_LIST.includes(x) && !db.tags.includes(x)) db.tags.push(x); }
+  const u = stamp();
+  for (const e of j.entries) if (okId(e.id)) { try { db.entries.push({ id: e.id, ...validate({ ...e, text: String(e.text || '').replace(/<br>/g, '\n') }), u }); n++; } catch {} }
+  for (const t of j.todos) if (okId(t.id) && TODO_ST[t.status]) { db.todos.push({ id: t.id, seq: Number(t.seq) || Date.now(), date: checkDate(t.date), status: t.status, time: /^\d\d:\d\d$/.test(t.time) ? t.time : '', text: cleanText(t.text, ' '), at: /^\d\d:\d\d$/.test(t.at) ? t.at : '', u }); n++; }
+  for (const v of j.events || []) if (okId(v.id)) { try { db.events.push({ id: v.id, ...checkEvent(v), u }); n++; } catch {} }
+  for (const t of Array.isArray(j.tags) ? j.tags : []) { const x = cleanTag(t); if (x && !TAG_LIST.includes(x) && !db.tags.includes(x)) { db.tags.push(x); db.tagAt[x] = u; } }
   saveDb();
   return n;
 }
-function wipeAll() { db = { entries: [], todos: [], events: [], tags: [] }; saveDb(); }
+// 이 브라우저만 비운다 (드라이브에 연결돼 있으면 다음에 맞출 때 드라이브 기록을 다시 받아 온다)
+function wipeAll() { db = emptyDb(); saveDb(false); }
+
+// ── 드라이브 기록과 합치기 ──
+// 같은 id 는 u 가 더 늦은 쪽, 지운 기록(gone)이 그 항목보다 늦으면 지운다. 결과는 양쪽 어디서 합쳐도 같다.
+function mergeDb(a, b) {
+  const out = emptyDb();
+  const maxMap = (x = {}, y = {}) => { const m = { ...x }; for (const [k, v] of Object.entries(y)) if (!(m[k] >= v)) m[k] = v; return m; };
+  out.gone = maxMap(a.gone, b.gone);
+  for (const kind of ['entries', 'todos', 'events']) {
+    const m = new Map();
+    for (const x of [...(a[kind] || []), ...(b[kind] || [])]) { const o = m.get(x.id); if (!o || (x.u || 0) > (o.u || 0)) m.set(x.id, x); }
+    out[kind] = [...m.values()].filter((x) => !(out.gone[x.id] >= (x.u || 0)));
+  }
+  out.tagAt = maxMap(a.tagAt, b.tagAt);
+  out.tagGone = maxMap(a.tagGone, b.tagGone);
+  const tags = [...new Set([...(a.tags || []), ...(b.tags || [])])];
+  out.tags = tags.filter((t) => !(out.tagGone[t] >= (out.tagAt[t] || 0)));
+  return out;
+}
+function replaceDb(next) { db = { ...emptyDb(), ...next }; saveDb(false); }
