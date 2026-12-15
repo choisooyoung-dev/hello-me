@@ -136,6 +136,11 @@
   .cal .k { font-size:10px; color:var(--muted); line-height:1.2; text-align:left; }
   .cal .dot { display:inline-block; width:6px; height:6px; border-radius:3px; background:var(--accent); margin-right:2px; }
   .evrow { display:flex; gap:8px; flex-wrap:wrap; }
+  .evwhen { display:grid; grid-template-columns: auto 1fr auto auto; gap:8px; align-items:center; margin-bottom:8px; font-size:14px; color:var(--muted); }
+  .evwhen input[type=date] { min-width:0; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  .evwhen select, #evDlg select { padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  .carry { margin-top:12px; padding:12px 14px; border:1px dashed var(--line); border-radius:10px; font-size:14px; display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .carry button { padding:8px 14px; border:0; border-radius:10px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
   .evrow input[type=text] { flex:1; min-width:140px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font:inherit; font-size:15px; }
   .evrow select { padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
   .evrow button { padding:0 16px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
@@ -182,7 +187,12 @@
     </div>
     <div class="card">
       <h2>일정</h2>
-      <div class="evrow"><select id="evH"></select><select id="evM"></select><input type="text" id="evTitle" placeholder="일정 적고 Enter" title="시간을 -- 로 두면 하루 종일"><button id="evAdd">추가</button></div>
+      <div class="evwhen">
+        <span>시작</span><input type="date" id="evDate"><select id="evH"></select><select id="evM"></select>
+        <span>종료</span><input type="date" id="evEndDate"><select id="evEH"></select><select id="evEM"></select>
+      </div>
+      <div class="evrow"><input type="text" id="evTitle" placeholder="일정 적고 Enter"><button id="evAdd">추가</button></div>
+      <p class="muted" style="margin:6px 0 0;font-size:12px">시를 -- 로 두면 시간 없음 (하루 종일)</p>
       <ul class="list todos" id="evList"></ul>
     </div>
     <div class="card">
@@ -192,6 +202,7 @@
       <div class="addrow"><input id="todoText" placeholder="할 일 적고 Enter"><button id="todoAdd">추가</button></div>
       <div class="msg" id="todoMsg"></div>
       <ul class="list todos" id="todoList"></ul>
+      <div id="carry"></div>
     </div>
     <div class="card">
       <h2>이번 주 할 일</h2>
@@ -220,6 +231,20 @@
   <dialog id="tipsDlg" class="sheet">
     <div class="menuhead"><h2 style="margin:0">팁 모아보기</h2><button class="x" id="tipsClose" aria-label="닫기">✕</button></div>
     <div id="tipsAll"></div>
+  </dialog>
+  <dialog id="evDlg">
+    <form method="dialog">
+      <h2 style="margin:0 0 12px">일정 수정</h2>
+      <input type="text" id="evDlgTitle" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin-bottom:10px">
+      <div class="evwhen">
+        <span>시작</span><input type="date" id="evDlgDate" required><select id="evDlgH"></select><select id="evDlgM"></select>
+        <span>종료</span><input type="date" id="evDlgEndDate" required><select id="evDlgEH"></select><select id="evDlgEM"></select>
+      </div>
+      <div class="btns">
+        <button class="save" value="ok">저장</button>
+        <button class="sub2" value="cancel" formnovalidate>취소</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="moveDlg">
     <form method="dialog">
@@ -696,6 +721,16 @@ function renderTodos() {
     </li>`).join('') : '<li class="muted">없음</li>';
   const w = todoWeeksData.find((x) => x.current) || { total: 0, done: 0, notDone: 0, open: 0 };
   $('todoWeek').innerHTML = donut(w.done, w.total);
+  // 오늘을 볼 때, 오늘 전에 남은 할 일이 있으면 맨 밑에 한꺼번에 옮기기
+  const left = todos.filter((x) => x.status === 'open' && x.date < t).length;
+  $('carry').innerHTML = todoDate === t && left
+    ? `<div class="carry"><span>오늘 이전의 할 일이 ${left}개 남아 있습니다. 오늘의 할 일로 이동할까요?</span><button id="carryBtn">이동하기</button></div>` : '';
+  if ($('carryBtn')) $('carryBtn').onclick = async () => {
+    const r = await local('/api/todos/carry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: t }) });
+    const j = await r.json();
+    if (!r.ok) { $('todoMsg').textContent = '실패: ' + j.error; return; }
+    await loadTodos();
+  };
 }
 
 // 잔디: 칸 = 하루, 세로 = 월~일, 가로 = 주. 할 일 중 한 비율이 높을수록 진하게, 다 하면 가장 진하게.
@@ -758,7 +793,7 @@ function renderCal() {
     if (i === 35 && d.slice(0, 7) !== calMonth) break;
     const ms = entries.filter((x) => x.date === d && x.value);
     const mood = ms.length ? nearest(ms.reduce((s, x) => s + x.value, 0) / ms.length).e : '';
-    const ev = events.filter((x) => x.date === d).length;
+    const ev = events.filter((x) => x.date <= d && d <= (x.endDate || x.date)).length;
     const td = todos.filter((x) => x.date === d);
     const k = [ev ? `<span class="dot"></span>${ev}` : '', td.length ? `${td.filter((x) => x.status === 'done').length}/${td.length}` : ''].filter(Boolean).join(' ');
     const cls = [d.slice(0, 7) !== calMonth && 'out', d === t && 'today', d === todoDate && 'sel'].filter(Boolean).join(' ');
@@ -766,10 +801,18 @@ function renderCal() {
   }
   $('cal').innerHTML = html;
 }
+// 일정 시간 표시: 같은 날 "14:00 ~ 16:00" / "하루 종일", 여러 날 "12/15 14:00 ~ 12/17 10:00"
+function evWhen(x) {
+  const end = x.endDate || x.date;
+  if (end === x.date) return x.time ? `${x.time}${x.endTime ? ' ~ ' + x.endTime : ''}` : (x.endTime ? `~ ${x.endTime}` : '하루 종일');
+  const w = (d, t) => `${mdDay(d)}${t ? ' ' + t : ''}`;
+  return `${w(x.date, x.time)} ~ ${w(end, x.endTime)}`;
+}
 function renderEvents() {
-  const list = events.filter((x) => x.date === todoDate);
-  $('evList').innerHTML = list.length ? list.map((x) => `<li><span class="w">${x.time || '하루 종일'}</span><span class="txt">${esc(x.title)}</span>
-    <button class="mini" data-ev="${x.id}" data-ev-move="1">이동</button><button class="mini" data-ev="${x.id}" data-ev-edit="1">수정</button><button class="mini" data-ev="${x.id}" data-ev-del="1">삭제</button></li>`).join('') : '<li class="muted">없음</li>';
+  const list = events.filter((x) => x.date <= todoDate && todoDate <= (x.endDate || x.date));
+  $('evList').innerHTML = list.length ? list.map((x) => `<li><span class="w" style="min-width:auto">${evWhen(x)}</span><span class="txt">${esc(x.title)}</span>
+    <button class="mini" data-ev="${x.id}" data-ev-edit="1">수정</button><button class="mini" data-ev="${x.id}" data-ev-del="1">삭제</button></li>`).join('') : '<li class="muted">없음</li>';
+  if (!$('evTitle').value) { $('evDate').value = todoDate; $('evEndDate').value = todoDate; }
 }
 async function evSend(method, body) {
   const r = await local('/api/events', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -793,14 +836,31 @@ function timePair(h, m) {
     set value(v) { const [hh, mm] = (v || ':').split(':'); $(h).value = hh || ''; $(m).value = mm ? pad(Math.round(Number(mm) / 5) * 5 % 60) : ''; sync(); },
   };
 }
-const evTime = timePair('evH', 'evM');
+const evTime = timePair('evH', 'evM'), evEndTime = timePair('evEH', 'evEM');
+const dlgTime = timePair('evDlgH', 'evDlgM'), dlgEndTime = timePair('evDlgEH', 'evDlgEM');
+// 시작 날짜를 종료보다 뒤로 바꾸면 종료도 따라온다
+for (const [a, b] of [['evDate', 'evEndDate'], ['evDlgDate', 'evDlgEndDate']]) $(a).addEventListener('change', () => { if ($(b).value < $(a).value) $(b).value = $(a).value; });
 async function addEvent() {
   const title = $('evTitle').value.trim();
   if (!title) return;
-  const time = evTime.value;
-  if (await evSend('POST', { date: todoDate, time, title })) { $('evTitle').value = ''; evTime.value = ''; }
+  const body = { date: $('evDate').value || todoDate, time: evTime.value, endDate: $('evEndDate').value || $('evDate').value || todoDate, endTime: evEndTime.value, title };
+  if (await evSend('POST', body)) { $('evTitle').value = ''; evTime.value = ''; evEndTime.value = ''; renderEvents(); }
   $('evTitle').focus();
 }
+let evEditing = null;
+function openEvEdit(x) {
+  evEditing = x;
+  $('evDlgTitle').value = x.title;
+  $('evDlgDate').value = x.date; dlgTime.value = x.time;
+  $('evDlgEndDate').value = x.endDate || x.date; dlgEndTime.value = x.endTime || '';
+  $('evDlg').returnValue = '';
+  $('evDlg').showModal();
+}
+$('evDlg').onclose = () => {
+  const x = evEditing; evEditing = null;
+  if ($('evDlg').returnValue !== 'ok' || !x || !$('evDlgTitle').value.trim()) return;
+  evSend('PUT', { id: x.id, raw: x.raw, title: $('evDlgTitle').value.trim(), date: $('evDlgDate').value, time: dlgTime.value, endDate: $('evDlgEndDate').value, endTime: dlgEndTime.value });
+};
 $('evAdd').onclick = addEvent;
 $('evTitle').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) addEvent(); };
 $('evList').onclick = (ev) => {
@@ -809,10 +869,7 @@ $('evList').onclick = (ev) => {
   if (!x) return;
   const key = { id: x.id, raw: x.raw };
   if (b.dataset.evDel) return confirm('삭제할까?') && evSend('DELETE', key);
-  if (b.dataset.evMove) return openMove(x, (date, time) => evSend('PUT', { ...key, date, time, title: x.title }));
-  const title = prompt('일정 수정', x.title);
-  if (title === null || !title.trim() || title === x.title) return;
-  evSend('PUT', { ...key, date: x.date, time: x.time, title });
+  openEvEdit(x);
 };
 $('cal').onclick = (ev) => {
   const b = ev.target.closest('[data-day]');
