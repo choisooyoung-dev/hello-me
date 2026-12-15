@@ -154,6 +154,8 @@
   .cal .m { font-size:15px; line-height:1; }
   .cal .k { font-size:10px; color:var(--muted); line-height:1.2; text-align:left; }
   .cal .dot { display:inline-block; width:6px; height:6px; border-radius:3px; background:var(--accent); margin-right:2px; }
+  .allday { display:inline-flex; align-items:center; gap:6px; margin:0 0 8px; font-size:14px; color:var(--ink); cursor:pointer; }
+  .allday input { width:16px; height:16px; margin:0; }
   .evrow { display:flex; gap:8px; flex-wrap:wrap; }
   .evwhen { display:grid; grid-template-columns: auto 1fr auto auto; gap:8px; align-items:center; margin-bottom:8px; font-size:14px; color:var(--muted); }
   .evwhen input[type=date] { min-width:0; padding:6px 8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
@@ -211,8 +213,9 @@
         <span>시작</span><input type="date" id="evDate"><select id="evH"></select><select id="evM"></select>
         <span>종료</span><input type="date" id="evEndDate"><select id="evEH"></select><select id="evEM"></select>
       </div>
+      <label class="allday"><input type="checkbox" id="evAll"> 종일</label>
       <div class="evrow"><input type="text" id="evTitle" placeholder="일정 적고 Enter"><button id="evAdd">추가</button></div>
-      <p class="muted" style="margin:6px 0 0;font-size:12px">시를 -- 로 두면 시간 없음 (하루 종일)</p>
+      <div class="msg" id="evMsg"></div>
       <ul class="list todos" id="evList"></ul>
     </div>
     <div class="card">
@@ -264,6 +267,8 @@
         <span>시작</span><input type="date" id="evDlgDate" required><select id="evDlgH"></select><select id="evDlgM"></select>
         <span>종료</span><input type="date" id="evDlgEndDate" required><select id="evDlgEH"></select><select id="evDlgEM"></select>
       </div>
+      <label class="allday"><input type="checkbox" id="evDlgAll"> 종일</label>
+      <div class="msg" id="evDlgMsg"></div>
       <div class="btns">
         <button class="save" value="ok">저장</button>
         <button class="sub2" value="cancel" formnovalidate>취소</button>
@@ -856,30 +861,43 @@ async function evSend(method, body) {
   await loadTodos();
   return true;
 }
-// 시·분 칸: 둘 다 -- 로 시작. 시를 고르면 분이 00 이 되고, 시를 -- 로 돌리면 분도 -- (시간 없음)
+// 시·분 칸: 둘 다 -- 로 시작. 시를 고르면 분이 00 이 되고, 시를 -- 로 돌리면 분도 --
 function timePair(h, m) {
   $(h).innerHTML = '<option value="">--</option>' + Array.from({ length: 24 }, (_, i) => `<option>${pad(i)}</option>`).join('');
   $(m).innerHTML = '<option value="">--</option>' + Array.from({ length: 12 }, (_, i) => `<option>${pad(i * 5)}</option>`).join('');
+  let off = false;
   const sync = () => {
+    $(h).disabled = off;
     if (!$(h).value) { $(m).value = ''; $(m).disabled = true; }
-    else { $(m).disabled = false; if (!$(m).value) $(m).value = '00'; }
+    else { $(m).disabled = off; if (!$(m).value) $(m).value = '00'; }
   };
   $(h).onchange = sync;
   sync();
   return {
     get value() { return $(h).value ? `${$(h).value}:${$(m).value || '00'}` : ''; },
     set value(v) { const [hh, mm] = (v || ':').split(':'); $(h).value = hh || ''; $(m).value = mm ? pad(Math.round(Number(mm) / 5) * 5 % 60) : ''; sync(); },
+    set disabled(v) { off = v; sync(); },
   };
+}
+// 종일 체크: 켜면 시·분 칸을 비우고 막는다. 끄면 시작 시를 골라야 저장된다
+function allDay(box, pairs) {
+  const apply = () => { for (const p of pairs) { if ($(box).checked) p.value = ''; p.disabled = $(box).checked; } };
+  $(box).onchange = apply;
+  return { get checked() { return $(box).checked; }, set checked(v) { $(box).checked = v; apply(); } };
 }
 const evTime = timePair('evH', 'evM'), evEndTime = timePair('evEH', 'evEM');
 const dlgTime = timePair('evDlgH', 'evDlgM'), dlgEndTime = timePair('evDlgEH', 'evDlgEM');
+const evAll = allDay('evAll', [evTime, evEndTime]), dlgAll = allDay('evDlgAll', [dlgTime, dlgEndTime]);
+const NEED_TIME = '시작 시간을 고르거나 종일을 체크해 주세요';
 // 시작 날짜를 종료보다 뒤로 바꾸면 종료도 따라온다
 for (const [a, b] of [['evDate', 'evEndDate'], ['evDlgDate', 'evDlgEndDate']]) $(a).addEventListener('change', () => { if ($(b).value < $(a).value) $(b).value = $(a).value; });
 async function addEvent() {
   const title = $('evTitle').value.trim();
   if (!title) return;
+  $('evMsg').textContent = '';
+  if (!evAll.checked && !evTime.value) { $('evMsg').textContent = NEED_TIME; return; }
   const body = { date: $('evDate').value || todoDate, time: evTime.value, endDate: $('evEndDate').value || $('evDate').value || todoDate, endTime: evEndTime.value, title };
-  if (await evSend('POST', body)) { $('evTitle').value = ''; evTime.value = ''; evEndTime.value = ''; renderEvents(); }
+  if (await evSend('POST', body)) { $('evTitle').value = ''; evTime.value = ''; evEndTime.value = ''; evAll.checked = false; renderEvents(); }
   $('evTitle').focus();
 }
 let evEditing = null;
@@ -888,6 +906,8 @@ function openEvEdit(x) {
   $('evDlgTitle').value = x.title;
   $('evDlgDate').value = x.date; dlgTime.value = x.time;
   $('evDlgEndDate').value = x.endDate || x.date; dlgEndTime.value = x.endTime || '';
+  dlgAll.checked = !x.time && !x.endTime;
+  $('evDlgMsg').textContent = '';
   $('evDlg').returnValue = '';
   $('evDlg').showModal();
 }
@@ -896,6 +916,9 @@ $('evDlg').onclose = () => {
   if ($('evDlg').returnValue !== 'ok' || !x || !$('evDlgTitle').value.trim()) return;
   evSend('PUT', { id: x.id, raw: x.raw, status: x.status, title: $('evDlgTitle').value.trim(), date: $('evDlgDate').value, time: dlgTime.value, endDate: $('evDlgEndDate').value, endTime: dlgEndTime.value });
 };
+$('evDlg').querySelector('form').addEventListener('submit', (ev) => {
+  if (ev.submitter?.value === 'ok' && !dlgAll.checked && !dlgTime.value) { ev.preventDefault(); $('evDlgMsg').textContent = NEED_TIME; }
+});
 $('evAdd').onclick = addEvent;
 $('evTitle').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) addEvent(); };
 $('evList').onclick = (ev) => {

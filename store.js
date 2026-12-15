@@ -100,7 +100,8 @@ function checkEvent({ date, time, endDate, endTime, status, title }) {
   for (const x of [time, endTime]) if (x && !/^\d{2}:\d{2}$/.test(x)) throw new Error('시간 오류');
   date = checkDate(date);
   endDate = endDate ? checkDate(endDate) : date;
-  if (endDate + (endTime || '') < date + (time || '')) throw new Error('종료가 시작보다 앞이에요');
+  // 종료 시간이 없으면 날짜만 비교한다 (14:00 시작, 종료 시간 없음 = 그날 끝까지)
+  if (time && endTime ? endDate + endTime < date + time : endDate < date) throw new Error('종료가 시작보다 앞이에요');
   if (status && !['open', 'done'].includes(status)) throw new Error('상태 오류');
   return { date, time: time || '', endDate, endTime: endTime || '', status: status || 'open', title: t };
 }
