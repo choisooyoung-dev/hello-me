@@ -1,8 +1,8 @@
-// 구글 드라이브와 맞추기. 기록은 그 사람 구글 드라이브의 앱 전용 폴더(appDataFolder)에 hello-me.json 하나로 둔다.
+// 구글 드라이브와 연결. 기록은 그 사람 구글 드라이브의 앱 전용 폴더(appDataFolder)에 hello-me.json 하나로 둔다.
 // 이 폴더는 이 앱만 읽고 쓸 수 있고, 드라이브 화면에는 보이지 않는다.
-// 흐름: 「드라이브와 맞추기」 → 구글 로그인(토큰) → 드라이브 파일 받기 → mergeDb → 합친 결과를 이 브라우저와 드라이브에 저장.
-// 연결된 뒤에는 기록을 바꿀 때마다 잠시 뒤 다시 맞춘다. 토큰은 1시간 뒤 끝나서, 그때는 위쪽 안내의 버튼을 다시 누른다.
-const GOOGLE_CLIENT_ID = ''; // Google Cloud 에서 만든 웹 클라이언트 ID
+// 흐름: 「드라이브와 연결」 → 구글 로그인(토큰) → 드라이브 파일 받기 → mergeDb → 합친 결과를 이 브라우저와 드라이브에 저장.
+// 연결된 뒤에는 기록을 바꿀 때마다 잠시 뒤 다시 연결한다. 토큰은 1시간 뒤 끝나서, 그때는 위쪽 안내의 버튼을 다시 누른다.
+const GOOGLE_CLIENT_ID = '1035354821803-arjmn1b4jat05jtn8i5ag2dglkn36ja8.apps.googleusercontent.com'; // Google Cloud 에서 만든 웹 클라이언트 ID
 const GD_SCOPE = 'https://www.googleapis.com/auth/drive.appdata openid email';
 const GD_FILE = 'hello-me.json';
 const GD_KEY = 'helloMe.gd';
@@ -38,7 +38,7 @@ async function gdGetToken() {
       login_hint: gd.st.email || undefined,
       callback: (r) => {
         if (r.error) return bad(new Error(r.error === 'access_denied' ? '구글 연결을 취소했어요' : r.error));
-        if (!google.accounts.oauth2.hasGrantedAllScopes(r, 'https://www.googleapis.com/auth/drive.appdata')) return bad(new Error('드라이브 권한을 허용해야 맞출 수 있어요'));
+        if (!google.accounts.oauth2.hasGrantedAllScopes(r, 'https://www.googleapis.com/auth/drive.appdata')) return bad(new Error('드라이브 권한을 허용해야 동기화할 수 있어요'));
         gd.token = { v: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
         sessionStorage.setItem(GD_TOKEN, JSON.stringify(gd.token));
         ok(gd.token.v);
@@ -51,8 +51,15 @@ async function gdGetToken() {
 
 async function gdFetch(url, opts = {}) {
   const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${gd.token.v}`, ...(opts.headers || {}) } });
-  if (r.status === 401) { gd.token = null; sessionStorage.removeItem(GD_TOKEN); throw new Error('구글 로그인이 끝났어요. 다시 맞춰 주세요'); }
-  if (!r.ok) throw new Error(`드라이브 오류 (${r.status})`);
+  if (r.status === 401) { gd.token = null; sessionStorage.removeItem(GD_TOKEN); throw new Error('구글 로그인이 끝났어요. 다시 동기화해 주세요'); }
+  if (!r.ok) {
+    // 구글이 알려 준 이유를 같이 보여 준다
+    let reason = '', text = '';
+    try { const j = await r.json(); reason = j.error?.errors?.[0]?.reason || j.error?.status || ''; text = j.error?.message || ''; } catch {}
+    if (/accessNotConfigured|SERVICE_DISABLED/.test(reason + text)) throw new Error(`Google Cloud 에서 Google Drive API 를 사용 설정해 주세요 (${r.status})`);
+    if (/insufficientPermissions|PERMISSION_DENIED|scope/i.test(reason + text)) throw new Error(`드라이브 권한이 없어요. 연결할 때 드라이브 항목을 체크해 주세요 (${r.status})`);
+    throw new Error(`드라이브 오류 (${r.status}${reason ? ' ' + reason : ''})${text ? ': ' + text.slice(0, 120) : ''}`);
+  }
   return r;
 }
 async function gdFindFile() {
@@ -66,7 +73,7 @@ async function gdUpload(data) {
     try {
       await gdFetch(`https://www.googleapis.com/upload/drive/v3/files/${gd.st.fileId}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
       return;
-    } catch (e) { if (!/\(404\)/.test(e.message)) throw e; gd.st.fileId = null; }
+    } catch (e) { if (!/\(404/.test(e.message)) throw e; gd.st.fileId = null; }
   }
   const b = 'hello-me-' + Math.random().toString(36).slice(2);
   const meta = JSON.stringify({ name: GD_FILE, parents: ['appDataFolder'], mimeType: 'application/json' });
@@ -75,11 +82,11 @@ async function gdUpload(data) {
   gd.st.fileId = j.id;
 }
 
-// 맞추기: 받기 → 합치기 → 올리기
+// 연결: 받기 → 합치기 → 올리기
 async function gdSync({ interactive = false } = {}) {
   if (gd.busy) return;
   if (!gdHasToken() && !interactive) { gdShow(); return; }
-  gd.busy = true; gdShow('맞추는 중…');
+  gd.busy = true; gdShow('동기화 중…');
   try {
     await gdGetToken();
     if (!gd.st.email) {
@@ -89,7 +96,7 @@ async function gdSync({ interactive = false } = {}) {
     let remote = null;
     if (gd.st.fileId) {
       try { remote = await (await gdFetch(`https://www.googleapis.com/drive/v3/files/${gd.st.fileId}?alt=media`)).json(); }
-      catch (e) { if (!/\(404\)/.test(e.message)) throw e; gd.st.fileId = null; }
+      catch (e) { if (!/\(404/.test(e.message)) throw e; gd.st.fileId = null; }
     }
     const merged = remote ? mergeDb(db, remote) : db;
     const changedHere = JSON.stringify(merged) !== JSON.stringify(db);
@@ -105,7 +112,7 @@ async function gdSync({ interactive = false } = {}) {
   } finally { gd.busy = false; }
 }
 
-// 기록을 바꾸면 (store.js saveDb 가 부름) 3초 뒤 맞춘다
+// 기록을 바꾸면 (store.js saveDb 가 부름) 3초 뒤 연결한다
 window.onDbChanged = () => {
   if (!gd.st.on) return;
   gd.st.dirty = true; gdSave();
@@ -113,7 +120,7 @@ window.onDbChanged = () => {
   gd.timer = setTimeout(() => gdSync(), 3000);
   gdShow();
 };
-// 다른 기기에서 쓴 것을 받으려고, 화면으로 돌아오면 (토큰이 있을 때만) 다시 맞춘다
+// 다른 기기에서 쓴 것을 받으려고, 화면으로 돌아오면 (토큰이 있을 때만) 다시 연결한다
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && gd.st.on && gdHasToken()) gdSync(); });
 
 function gdDisconnect() {
@@ -129,15 +136,17 @@ function gdShow(busyText, err) {
   if (!$('gdState')) return;
   $('gdCard').hidden = !GOOGLE_CLIENT_ID; // 클라이언트 ID 를 넣기 전에는 메뉴에 안 보임
   const on = !!gd.st.on;
-  const when = gd.st.last ? new Date(gd.st.last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-  $('gdState').textContent = on ? `연결됨${gd.st.email ? ` · ${gd.st.email}` : ''}${when ? ` · 마지막으로 맞춘 때 ${when}` : ''}`
+  const when = gd.st.last ? new Date(gd.st.last).toLocaleString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  $('gdLast').hidden = !(on && when);
+  $('gdLast').textContent = `마지막 동기화 ${when}`;
+  $('gdState').textContent = on ? `연결됨${gd.st.email ? ` · ${gd.st.email}` : ''}`
     : '구글 계정으로 연결하면 PC와 휴대폰에서 같은 기록을 볼 수 있어요.';
   $('gdConnect').hidden = on || !GOOGLE_CLIENT_ID;
   $('gdSyncBtn').hidden = $('gdOff').hidden = !on;
   $('gdMsg').textContent = busyText || (err ? '실패: ' + err : '');
-  // 위쪽 안내: 연결돼 있는데 이 탭에서 아직 안 맞췄거나, 맞추지 못한 변경이 있고 토큰이 없을 때
+  // 위쪽 안내: 연결돼 있는데 이 탭에서 아직 동기화 안 했거나, 동기화 못 한 변경이 있고 토큰이 없을 때
   const need = on && !gd.busy && (!gd.syncedThisTab || (gd.st.dirty && !gdHasToken()) || err);
   $('syncBar').hidden = !(need || (on && busyText));
-  $('syncText').textContent = busyText || (err ? `맞추지 못했어요: ${err}` : gd.st.dirty ? '드라이브에 아직 안 올라간 기록이 있어요' : '구글 드라이브의 기록을 받아 올까요?');
+  $('syncText').textContent = busyText || (err ? `동기화하지 못했어요: ${err}` : gd.st.dirty ? '드라이브에 아직 안 올라간 기록이 있어요' : '구글 드라이브와 동기화할까요?');
   $('syncGo').hidden = !!busyText;
 }

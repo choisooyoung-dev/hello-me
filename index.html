@@ -186,7 +186,7 @@
 <body>
 <main>
   <div class="top"><h1>Hello, Me</h1><button class="theme" id="menuBtn" aria-label="메뉴"><span class="mob">☰ 메뉴</span><span class="pc">⚙️ 설정</span></button></div>
-  <div class="syncbar" id="syncBar" hidden><span id="syncText"></span><button id="syncGo">드라이브와 맞추기</button></div>
+  <div class="syncbar" id="syncBar" hidden><span id="syncText"></span><button id="syncGo">동기화</button></div>
 
   <nav>
     <button id="tabWrite" class="on">기록</button>
@@ -258,9 +258,10 @@
         <p class="muted" style="margin:0 0 10px;font-size:13px" id="gdState"></p>
         <div class="btns" style="margin-top:0">
           <button class="sub2" id="gdConnect">구글로 연결</button>
-          <button class="sub2" id="gdSyncBtn" hidden>지금 맞추기</button>
+          <button class="sub2" id="gdSyncBtn" hidden>지금 동기화</button>
           <button class="sub2" id="gdOff" hidden>연결 끊기</button>
         </div>
+        <p class="muted" id="gdLast" style="margin:8px 0 0;font-size:13px" hidden></p>
         <div class="msg" id="gdMsg"></div>
       </div>
       <div class="menusec">
@@ -346,7 +347,7 @@
 </main>
 
 <script src="store.js?v=a7f8ed9e"></script>
-<script src="sync.js?v=5fe83d6c"></script>
+<script src="sync.js?v=a9e9f155"></script>
 <script>
 const MOODS = [
   { e: '😄', name: '아주 좋음', v: 5 },
