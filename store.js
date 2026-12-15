@@ -2,7 +2,7 @@
 // 페이지 코드는 local('/api/...') 를 fetch 처럼 부른다.
 const KEY = 'helloMe.v1';
 const MOOD_LIST = ['😫', '😞', '😐', '🙂', '😄']; // 값 1~5 (화면엔 숫자 안 보임)
-const TAG_LIST = ['기상', '취침', '할 일 함', '할 일 못 함', '10초 룰'];
+const TAG_LIST = ['할 일 함', '할 일 못 함', '기상', '취침']; // 뒤 둘은 예전 태그 (버튼 없음, 고칠 때 지워지지 않게)
 const TODO_ST = { open: '⬜', done: '✅', notDone: '❌' };
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 const D_MS = 86400e3;
@@ -36,6 +36,7 @@ function checkDate(date) {
 function validate({ date, time, mood, tags = [], text }) {
   const okTags = TAG_LIST.filter((t) => tags.includes(t));
   if (mood && !MOOD_LIST.includes(mood)) throw new Error('감정 값 오류');
+  if (okTags.includes('할 일 함') && okTags.includes('할 일 못 함')) throw new Error('할 일 함과 할 일 못 함은 같이 고를 수 없어요');
   if (!mood && !okTags.length) throw new Error('감정이나 태그를 선택');
   date = checkDate(date);
   time = time || (date === today() ? nowHM() : '--:--');
@@ -49,12 +50,6 @@ const entriesOut = () => [...db.entries].sort(byTime).map((e) => ({ ...e, raw: e
 const todosOut = () => [...db.todos].sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) || a.seq - b.seq).map((t) => ({ ...t, day: dayOf(t.date), raw: t.id }));
 
 // ── 통계 (로컬판 lib.js 와 같은 계산) ──
-function minutes(t) { if (!/^\d\d:\d\d$/.test(t)) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; }
-function hhmm(min) { min = ((Math.round(min) % 1440) + 1440) % 1440; return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`; }
-function avgT(list, night) {
-  const xs = list.map((x) => minutes(x.time)).filter((v) => v !== null).map((v) => (night && v < 720 ? v + 1440 : v));
-  return xs.length ? hhmm(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
-}
 function nearestMood(avg) {
   return MOOD_LIST.reduce((a, b, i) => (Math.abs(i + 1 - avg) <= Math.abs(MOOD_LIST.indexOf(a) + 1 - avg) ? b : a));
 }
@@ -66,8 +61,7 @@ function stats(list) {
   return {
     days: new Set(list.map((x) => x.date)).size, count: list.length, moodCount: moods.length,
     moodAvg: avg === null ? null : Math.round(avg * 100) / 100, moodNearest: avg === null ? null : nearestMood(avg), dist,
-    wake: avgT(tag('기상'), false), sleep: avgT(tag('취침'), true),
-    done: tag('할 일 함').length, notDone: tag('할 일 못 함').length, tenSec: tag('10초 룰').length,
+    done: tag('할 일 함').length, notDone: tag('할 일 못 함').length,
   };
 }
 function todoStats(list) {

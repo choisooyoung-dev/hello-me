@@ -93,6 +93,10 @@
   .grass-legend { display:flex; align-items:center; gap:4px; justify-content:flex-end; margin-top:10px; font-size:12px; }
   .grass-legend span { margin:0 4px; }
   .grass-legend i { cursor:default; }
+  .donut { display:flex; align-items:center; gap:24px; }
+  .donut .legend { display:flex; flex-direction:column; gap:8px; font-size:14px; }
+  .donut .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:middle; }
+  .donut .legend b { margin-left:4px; }
   .daynav { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
   .daynav b { flex:1; text-align:center; }
   .daynav button { padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); cursor:pointer; font:inherit; }
@@ -170,7 +174,7 @@
     </div>
     <div class="card">
       <h2>이번 주 할 일</h2>
-      <div class="facts" id="todoWeek"></div>
+      <div id="todoWeek"></div>
     </div>
   </section>
 
@@ -201,7 +205,7 @@
       <div id="summary"></div>
     </div>
     <div class="card"><h2>감정 키워드 TOP 5</h2><div id="kw"></div></div>
-    <div class="card"><h2>생활</h2><div class="facts" id="facts"></div></div>
+    <div class="card"><h2>할 일</h2><div id="facts"></div></div>
     <div class="card">
       <h2>할 일 잔디 (최근 26주)</h2>
       <div class="grass" id="grass"></div>
@@ -233,7 +237,7 @@ const MOODS = [
   { e: '😞', name: '안 좋음', v: 2 },
   { e: '😫', name: '힘듦', v: 1 },
 ];
-const TAGS = ['기상', '취침', '할 일 함', '할 일 못 함', '10초 룰'];
+const TAGS = ['할 일 함', '할 일 못 함'];
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 const $ = (id) => document.getElementById(id);
 let picked = null;
@@ -256,13 +260,15 @@ for (const m of MOODS) {
   };
   $('moods').append(b);
 }
-// 태그 버튼 (여러 개 가능)
+// 태그 버튼. 할 일 함 / 할 일 못 함은 둘 중 하나만 (하나를 누르면 다른 하나는 꺼짐)
+const EXCLUSIVE = { '할 일 함': '할 일 못 함', '할 일 못 함': '할 일 함' };
 for (const t of TAGS) {
   const b = document.createElement('button');
   b.textContent = t;
   b.onclick = () => {
-    pickedTags.has(t) ? pickedTags.delete(t) : pickedTags.add(t);
-    b.classList.toggle('on', pickedTags.has(t));
+    if (pickedTags.has(t)) pickedTags.delete(t);
+    else { pickedTags.add(t); if (EXCLUSIVE[t]) pickedTags.delete(EXCLUSIVE[t]); }
+    [...$('tags').children].forEach((x) => x.classList.toggle('on', pickedTags.has(x.textContent)));
     canSave();
   };
   $('tags').append(b);
@@ -385,12 +391,6 @@ function li(x, showDate) {
 
 // 14일 한 바퀴: 1~7일 관찰, 8일째 파악·계획, 8~14일 실행. 첫 기록 날을 1일째로.
 
-function hm(t) { if (!/^\d\d:\d\d$/.test(t)) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; }
-function fmt(min) { min = ((Math.round(min) % 1440) + 1440) % 1440; return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`; }
-function avgTime(list, nightShift) {
-  const xs = list.map((x) => hm(x.time)).filter((v) => v !== null).map((v) => (nightShift && v < 12 * 60 ? v + 1440 : v));
-  return xs.length ? fmt(xs.reduce((a, b) => a + b, 0) / xs.length) : '—';
-}
 // ───── 감정 키워드 ─────
 // 글에 이 말이 들어 있으면 그 감정으로 센다 (기록 하나에 같은 감정은 한 번). 글에 #단어 를 쓰면 그것도 센다.
 const KEYWORDS = {
@@ -444,19 +444,25 @@ function periodTitle() {
   return `${pfrom.slice(0, 4)}년 ${Number(pfrom.slice(5, 7))}월${now ? ' 이번 달' : ''}`;
 }
 
+// 할 일 완료/미완료 도넛
+function donut(done, total) {
+  if (!total) return '<p class="muted" style="margin:0">할 일 없음</p>';
+  const r = 42, c = 2 * Math.PI * r, d = (done / total) * c;
+  return `<div class="donut">
+    <svg viewBox="0 0 100 100" width="120" height="120" role="img" aria-label="완료 ${done}개, 미완료 ${total - done}개">
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--line)" stroke-width="14"/>
+      ${done ? `<circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--accent)" stroke-width="14" stroke-dasharray="${d} ${c - d}" transform="rotate(-90 50 50)"/>` : ''}
+      <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="18" font-weight="600" fill="var(--ink)">${done}/${total}</text>
+    </svg>
+    <div class="legend"><div><i style="background:var(--accent)"></i>완료 <b>${done}</b></div><div><i style="background:var(--line)"></i>미완료 <b>${total - done}</b></div></div>
+  </div>`;
+}
 function renderFacts(w, from, to) {
-  const tag = (k) => w.filter((x) => x.tags.includes(k));
-  const days = new Set(w.map((x) => x.date)).size;
+  const tag = (k) => w.filter((x) => x.tags.includes(k)).length;
   const td = todos.filter((x) => x.date >= from && x.date <= to);
-  const n = (st) => td.filter((x) => x.status === st).length;
-  $('facts').innerHTML = [
-    ['평균 기상', avgTime(tag('기상'), false)],
-    ['평균 취침', avgTime(tag('취침'), true)],
-    ['할 일 목록', td.length ? `완료 ${n('done')} / ${td.length}개` : '—'],
-    ['할 일 태그', `함 ${tag('할 일 함').length} · 못 함 ${tag('할 일 못 함').length}`],
-    ['10초 룰', `${tag('10초 룰').length}번`],
-    ['기록', `${days}일 · ${w.length}번`],
-  ].map(([k, v]) => `<div><div class="muted">${k}</div><div class="v">${v}</div></div>`).join('');
+  const done = td.filter((x) => x.status === 'done').length;
+  const tags = tag('할 일 함') + tag('할 일 못 함');
+  $('facts').innerHTML = donut(done, td.length) + (tags ? `<p class="muted" style="margin:12px 0 0">기록 태그: 할 일 함 ${tag('할 일 함')} · 할 일 못 함 ${tag('할 일 못 함')}</p>` : '');
 }
 
 function render() {
@@ -485,8 +491,7 @@ function render() {
     return;
   }
   const avg = list.reduce((s, x) => s + x.value, 0) / list.length;
-  const days = new Set(list.map((x) => x.date)).size;
-  $('summary').innerHTML = `<div class="row"><span class="big">${nearest(avg).e}</span><div><div>평균 <b>${nearest(avg).name}</b></div><div class="muted">${days}일 · ${list.length}번</div></div></div>`;
+  $('summary').innerHTML = `<div class="row"><span class="big">${nearest(avg).e}</span><div><div>평균 <b>${nearest(avg).name}</b></div></div></div>`;
 
   const max = Math.max(...MOODS.map((m) => list.filter((x) => x.mood === m.e).length));
   $('dist').innerHTML = MOODS.map((m) => {
@@ -511,10 +516,6 @@ function renderWeekGoal() {
   const mood = (s) => (s.moodNearest ? `${s.moodNearest} ${MOODS.find((m) => m.e === s.moodNearest).name}` : '—');
   const rows = [
     ['할 일', todoCell(l.todo), todoCell(t.todo)],
-    ['평균 기상', l.wake || '—', t.wake || '—'],
-    ['평균 취침', l.sleep || '—', t.sleep || '—'],
-    ['10초 룰', `${l.tenSec}번`, `${t.tenSec}번`],
-    ['기록', `${l.days}일 · ${l.count}번`, `${t.days}일 · ${t.count}번`],
     ['감정 평균', mood(l), mood(t)],
   ].map((c) => `<tr><th>${c[0]}</th><td>${c[1]}</td><td>${c[2]}</td></tr>`).join('');
   $('weekGoal').innerHTML = `<table class="r"><tr><th></th><th>지난주 ${mdDay(l.from)}~${mdDay(l.to)}</th><th>이번 주 (${t.day}/7일)</th></tr>${rows}</table>`;
@@ -550,8 +551,7 @@ function renderTodos() {
       <button class="mini" data-todo="${x.id}" data-del="1">삭제</button>
     </li>`).join('') : '<li class="muted">없음</li>';
   const w = todoWeeksData.find((x) => x.current) || { total: 0, done: 0, notDone: 0, open: 0 };
-  $('todoWeek').innerHTML = [['완료', w.done], ['미완료', w.open + w.notDone], ['전체', w.total]]
-    .map(([k, v]) => `<div><div class="muted">${k}</div><div class="v">${v}개</div></div>`).join('');
+  $('todoWeek').innerHTML = donut(w.done, w.total);
 }
 
 // 잔디: 칸 = 하루, 세로 = 월~일, 가로 = 주. 할 일 중 한 비율이 높을수록 진하게, 다 하면 가장 진하게.
