@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>watchingMe</title>
+<title>Hello, Me</title>
 <style>
   :root { --bg:#faf8f5; --card:#fff; --ink:#2b2b2b; --muted:#8a8580; --line:#ece7e1; --accent:#6b8f71; }
   @media (prefers-color-scheme: dark) { :root { --bg:#1c1b1a; --card:#262524; --ink:#eee; --muted:#9a948e; --line:#3a3836; --accent:#8fb896; } }
@@ -63,6 +63,27 @@
   table.r { width:100%; border-collapse:collapse; font-size:14px; }
   table.r th, table.r td { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; }
   table.r th { color:var(--muted); font-weight:500; }
+  .kw { display:flex; flex-wrap:wrap; gap:8px; }
+  .kw span { padding:6px 12px; border-radius:999px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size:15px; }
+  .kw b { font-weight:600; margin-left:4px; color: var(--muted); font-size:13px; }
+  dialog { border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--ink); padding:20px; width:min(360px, 90vw); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  /* 카드 너비에 맞춰 칸 크기가 정해진다: 요일 글자 칸 + 26주 */
+  .grass { display:grid; grid-auto-flow:column; grid-template-columns: 18px repeat(26, 1fr); grid-template-rows: 14px repeat(7, auto); gap:2px; font-size:10px; color:var(--muted); }
+  .grass .ml { white-space:nowrap; overflow:visible; line-height:14px; }
+  .grass .dl { display:flex; align-items:center; }
+  .grass button { width:100%; aspect-ratio:1 / 1; border-radius:2px; border:0; padding:0; cursor:pointer; display:block; }
+  .grass button.today { box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .grass button.fut { visibility:hidden; }
+  .grass-legend i { width:11px; height:11px; border-radius:2px; display:block; }
+  .g0 { background: var(--line); }
+  .g1 { background: color-mix(in srgb, var(--accent) 25%, var(--line)); }
+  .g2 { background: color-mix(in srgb, var(--accent) 48%, var(--line)); }
+  .g3 { background: color-mix(in srgb, var(--accent) 72%, var(--line)); }
+  .g4 { background: var(--accent); }
+  .grass-legend { display:flex; align-items:center; gap:4px; justify-content:flex-end; margin-top:10px; font-size:12px; }
+  .grass-legend span { margin:0 4px; }
+  .grass-legend i { cursor:default; }
   .daynav { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
   .daynav b { flex:1; text-align:center; }
   .daynav button { padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); cursor:pointer; font:inherit; }
@@ -70,9 +91,6 @@
   .addrow input { flex:1; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font:inherit; font-size:15px; }
   .addrow button { padding:0 16px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
   .todos li { align-items:center; }
-  .todos .st { display:flex; gap:4px; }
-  .todos .st button { border:1px solid var(--line); background:transparent; border-radius:8px; padding:4px 6px; cursor:pointer; font-size:15px; opacity:.35; }
-  .todos .st button.on { opacity:1; border-color: var(--accent); }
   .todos .t.done { color: var(--muted); text-decoration: line-through; }
   .cal { display:grid; grid-template-columns: repeat(7, 1fr); gap:4px; }
   .cal .h { text-align:center; font-size:12px; color:var(--muted); padding:4px 0; }
@@ -87,12 +105,13 @@
   .evrow input[type=text] { flex:1; min-width:140px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font:inherit; font-size:15px; }
   .evrow select { padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
   .evrow button { padding:0 16px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
+  .todos .ck { width:20px; height:20px; accent-color: var(--accent); cursor:pointer; margin:0; flex:none; }
   .todos .mini { background:none; border:0; color:var(--muted); cursor:pointer; font-size:12px; padding:0 2px; white-space:nowrap; }
 </style>
 </head>
 <body>
 <main>
-  <h1>watchingMe</h1>
+  <h1>Hello, Me</h1>
 
   <div class="stage" id="stage"></div>
 
@@ -148,24 +167,41 @@
     </div>
   </section>
 
+  <dialog id="moveDlg">
+    <form method="dialog">
+      <h2 style="margin:0 0 12px">이동</h2>
+      <p class="muted" id="moveWhat" style="margin:0 0 12px"></p>
+      <div class="when" style="margin:0">
+        <input type="date" id="moveDate" required> <select id="moveH"></select>:<select id="moveM"></select>
+      </div>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">시를 -- 로 두면 시간 없음</p>
+      <div class="btns">
+        <button class="save" value="ok">이동</button>
+        <button class="sub2" value="cancel" formnovalidate>취소</button>
+      </div>
+    </form>
+  </dialog>
+
   <section id="view" hidden>
+    <div class="ranges" id="ranges"></div>
     <div class="card">
-      <h2>할 일 (주별, 월~일)</h2>
-      <div id="todoWeeks"></div>
+      <div class="daynav"><button id="prevP">◀</button><b id="pTitle"></b><button id="nextP">▶</button><button id="nowP">지금</button></div>
+      <div id="summary"></div>
     </div>
+    <div class="card"><h2>감정 키워드 TOP 5</h2><div id="kw"></div></div>
+    <div class="card"><h2>생활</h2><div class="facts" id="facts"></div></div>
+    <div class="card">
+      <h2>할 일 잔디 (최근 26주)</h2>
+      <div class="grass" id="grass"></div>
+      <div class="grass-legend muted"><span>없음</span><i class="g0"></i><span>조금</span><i class="g1"></i><i class="g2"></i><i class="g3"></i><span>모두 완료</span><i class="g4"></i></div>
+    </div>
+    <div class="card"><h2>감정별 횟수</h2><div id="dist"></div></div>
+    <div class="card"><h2>요일별</h2><div class="grid" id="byDay"></div></div>
+    <div class="card"><h2>기록</h2><ul class="list" id="all"></ul></div>
     <div class="card">
       <h2>회차별 (관찰 vs 실행)</h2>
       <div id="rounds"></div>
     </div>
-    <div class="card">
-      <h2>지난 7일</h2>
-      <div class="facts" id="facts"></div>
-    </div>
-    <div class="ranges" id="ranges"></div>
-    <div class="card" id="summary"></div>
-    <div class="card"><h2>감정별 횟수</h2><div id="dist"></div></div>
-    <div class="card"><h2>요일별</h2><div class="grid" id="byDay"></div></div>
-    <div class="card"><h2>기록</h2><ul class="list" id="all"></ul></div>
     <div class="card">
       <h2>내 기록 파일</h2>
       <p class="muted" style="margin:0 0 12px">브라우저 데이터를 지우거나 다른 기기로 옮기면 기록이 없어요. 가끔 내보내 두세요. 불러오기는 이미 있는 기록과 합쳐요.</p>
@@ -177,7 +213,6 @@
       <input type="file" id="importFile" accept="application/json,.json" hidden>
       <div class="msg" id="fileMsg"></div>
     </div>
-    <p class="muted">14일 한 바퀴: 7일 있는 그대로 관찰 → 파악·계획 (목표 = 지난 7일 실제로 한 만큼) → 7일 실행 (하기 싫으면 10초만). 처음 기록한 날이 1일째예요.</p>
   </section>
 </main>
 
@@ -196,7 +231,8 @@ const $ = (id) => document.getElementById(id);
 let picked = null;
 let pickedTags = new Set();
 let entries = [];
-let range = 'week';
+let pmode = 'week'; // 모아 보기: 주별(week) / 월별(month)
+let pfrom = null;  // 보고 있는 주의 월요일, 또는 달의 1일
 
 function canSave() { $('save').disabled = !(picked || pickedTags.size); }
 
@@ -356,27 +392,72 @@ function avgTime(list, nightShift) {
   const xs = list.map((x) => hm(x.time)).filter((v) => v !== null).map((v) => (nightShift && v < 12 * 60 ? v + 1440 : v));
   return xs.length ? fmt(xs.reduce((a, b) => a + b, 0) / xs.length) : '—';
 }
-function renderFacts() {
-  const t = todayKST();
-  const from = addDays(t, -6);
-  const w = entries.filter((x) => x.date >= from && x.date <= t);
+// ───── 감정 키워드 ─────
+// 글에 이 말이 들어 있으면 그 감정으로 센다 (기록 하나에 같은 감정은 한 번). 글에 #단어 를 쓰면 그것도 센다.
+const KEYWORDS = {
+  '좋음': ['좋았', '좋다', '좋아', '좋네', '좋음', '좋은', '좋더', '좋고'],
+  '행복': ['행복'],
+  '웃김': ['웃김', '웃겨', '웃겼', '웃기', '개웃', 'ㅋㅋ'],
+  '고마움': ['고마', '고맙', '감사'],
+  '뿌듯': ['뿌듯'],
+  '설렘': ['설레', '설렘', '설렜'],
+  '신남': ['신나', '신남', '신났'],
+  '편안': ['편안', '편했', '편하다', '편해'],
+  '짜증': ['짜증'],
+  '화남': ['화나', '화남', '화났', '빡치', '빡쳐', '열받'],
+  '슬픔': ['슬프', '슬픔', '슬펐', '눈물', '울었'],
+  '우울': ['우울'],
+  '불안': ['불안', '걱정', '초조'],
+  '피곤': ['피곤', '지쳤', '지침', '졸려', '졸리', '졸린'],
+  '답답': ['답답'],
+  '외로움': ['외로', '외롭'],
+  '귀찮음': ['귀찮'],
+  '스트레스': ['스트레스'],
+  '안 좋음': ['안좋', '안 좋'],
+};
+function keywordsOf(text) {
+  const t = String(text || '').replace(/<br>/g, ' ');
+  const found = new Set();
+  for (const [k, words] of Object.entries(KEYWORDS)) if (words.some((w) => t.includes(w))) found.add(k);
+  // "안 좋았다" 는 좋음이 아니다: 안 좋… 을 빼고도 좋은 말이 남아 있을 때만 좋음
+  if (found.has('안 좋음') && !KEYWORDS['좋음'].some((w) => t.replace(/안 ?좋\S*/g, '').includes(w))) found.delete('좋음');
+  for (const m of t.matchAll(/#([^\s#.,!?~()]+)/g)) found.add(m[1]);
+  return [...found];
+}
+function topKeywords(list, n = 5) {
+  const c = new Map();
+  for (const x of list) for (const k of keywordsOf(x.text)) c.set(k, (c.get(k) || 0) + 1);
+  return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+
+// ───── 기간 (주별: 월~일, 월별: 1일~말일) ─────
+function mondayOf(d) { return addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7)); }
+function periodNow() { return pmode === 'week' ? mondayOf(todayKST()) : todayKST().slice(0, 7) + '-01'; }
+function periodEnd() { return pmode === 'week' ? addDays(pfrom, 6) : addDays(addDays(pfrom, 31).slice(0, 7) + '-01', -1); }
+function shiftPeriod(n) {
+  pfrom = pmode === 'week' ? addDays(pfrom, 7 * n) : (n > 0 ? addDays(pfrom, 31) : addDays(pfrom, -1)).slice(0, 7) + '-01';
+  render();
+}
+function periodTitle() {
+  const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
+  const now = pfrom === periodNow();
+  if (pmode === 'week') return `${md(pfrom)} ~ ${md(periodEnd())}${now ? ' 이번 주' : ''}`;
+  return `${pfrom.slice(0, 4)}년 ${Number(pfrom.slice(5, 7))}월${now ? ' 이번 달' : ''}`;
+}
+
+function renderFacts(w, from, to) {
   const tag = (k) => w.filter((x) => x.tags.includes(k));
   const days = new Set(w.map((x) => x.date)).size;
+  const td = todos.filter((x) => x.date >= from && x.date <= to);
+  const n = (st) => td.filter((x) => x.status === st).length;
   $('facts').innerHTML = [
     ['평균 기상', avgTime(tag('기상'), false)],
     ['평균 취침', avgTime(tag('취침'), true)],
-    ['할 일 함', `${tag('할 일 함').length}번`],
-    ['할 일 못 함', `${tag('할 일 못 함').length}번`],
+    ['할 일 목록', td.length ? `완료 ${n('done')} / ${td.length}개` : '—'],
+    ['할 일 태그', `함 ${tag('할 일 함').length} · 못 함 ${tag('할 일 못 함').length}`],
     ['10초 룰', `${tag('10초 룰').length}번`],
     ['기록', `${days}일 · ${w.length}번`],
   ].map(([k, v]) => `<div><div class="muted">${k}</div><div class="v">${v}</div></div>`).join('');
-}
-
-function inRange(x) {
-  const t = todayKST();
-  if (range === 'all') return true;
-  if (range === 'month') return x.date.slice(0, 7) === t.slice(0, 7);
-  return x.date >= addDays(t, -((range === 'week' ? 7 : 30) - 1));
 }
 
 function render() {
@@ -384,13 +465,19 @@ function render() {
   const t = todayKST();
   const today = entries.filter((x) => x.date === t);
   $('today').innerHTML = today.length ? [...today].reverse().map((x) => li(x, false)).join('') : '<li class="muted">없음</li>';
-  renderFacts();
 
-  const R = [['week', '최근 7일'], ['30', '최근 30일'], ['month', '이번 달'], ['all', '전체']];
-  $('ranges').innerHTML = R.map(([k, n]) => `<button data-k="${k}" class="${k === range ? 'on' : ''}">${n}</button>`).join('');
-  [...$('ranges').children].forEach((b) => (b.onclick = () => { range = b.dataset.k; render(); }));
+  const R = [['week', '주별'], ['month', '월별']];
+  $('ranges').innerHTML = R.map(([k, n]) => `<button data-k="${k}" class="${k === pmode ? 'on' : ''}">${n}</button>`).join('');
+  [...$('ranges').children].forEach((b) => (b.onclick = () => { pmode = b.dataset.k; pfrom = periodNow(); render(); }));
+  if (!pfrom) pfrom = periodNow();
+  const from = pfrom, to = periodEnd();
+  $('pTitle').textContent = periodTitle();
 
-  const inR = entries.filter(inRange);
+  const inR = entries.filter((x) => x.date >= from && x.date <= to);
+  renderFacts(inR, from, to);
+  renderGrass();
+  const top = topKeywords(inR);
+  $('kw').innerHTML = top.length ? `<div class="kw">${top.map(([k, n]) => `<span>#${esc(k)}<b>${n}</b></span>`).join('')}</div>` : '<p class="muted" style="margin:0">찾은 감정 말 없음</p>';
   const list = inR.filter((x) => x.value);
   $('all').innerHTML = inR.length ? [...inR].reverse().map((x) => li(x, true)).join('') : '<li class="muted">없음</li>';
   if (!list.length) {
@@ -453,8 +540,7 @@ async function load() {
 
 // ───── 할 일 ─────
 let todos = [], todoWeeksData = [], todoDate = todayKST();
-const ST = [['done', '✅', '함'], ['notDone', '❌', '못 함']];
-function todoCell(t) { return t && t.total ? `함 ${t.done} · 못 함 ${t.notDone} · 남음 ${t.open} / ${t.total}개` : '—'; }
+function todoCell(t) { return t && t.total ? `완료 ${t.done} / ${t.total}개` : '—'; }
 function mdDay(d) { return `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`; }
 function dayName(d) { return DAYS[(new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7]; }
 
@@ -465,25 +551,61 @@ function renderTodos() {
   $('todoDay').textContent = `${mdDay(todoDate)} (${dayName(todoDate)})${todoDate === t ? ' 오늘' : ''}`;
   const list = todos.filter((x) => x.date === todoDate);
   $('todoList').innerHTML = list.length ? list.map((x) => `<li>
-      <span class="st">${ST.map(([k, e, n]) => `<button title="${n}" class="${x.status === k ? 'on' : ''}" data-todo="${x.id}" data-st="${k}">${e}</button>`).join('')}</span>
-      <span class="txt t ${x.status === 'done' ? 'done' : ''}">${esc(x.text)}${x.at ? ` <span class="muted">${x.at}</span>` : ''}</span>
-      ${x.status === 'open' ? `<button class="mini" data-todo="${x.id}" data-move="1" title="다음 날로 옮기기">내일로</button>` : ''}
-      <button class="mini" data-todo="${x.id}" data-edit-todo="1">고침</button>
-      <button class="mini" data-todo="${x.id}" data-del="1">지움</button>
+      <input type="checkbox" class="ck" data-todo="${x.id}" data-check="1" ${x.status === 'done' ? 'checked' : ''}>
+      ${x.time ? `<span class="w" style="min-width:44px">${x.time}</span>` : ''}
+      <span class="txt t ${x.status === 'done' ? 'done' : ''}">${esc(x.text)}</span>
+      <button class="mini" data-todo="${x.id}" data-move="1">이동</button>
+      <button class="mini" data-todo="${x.id}" data-edit-todo="1">수정</button>
+      <button class="mini" data-todo="${x.id}" data-del="1">삭제</button>
     </li>`).join('') : '<li class="muted">없음</li>';
   const w = todoWeeksData.find((x) => x.current) || { total: 0, done: 0, notDone: 0, open: 0 };
-  $('todoWeek').innerHTML = [['함', w.done], ['못 함', w.notDone], ['남음', w.open], ['전체', w.total]]
+  $('todoWeek').innerHTML = [['완료', w.done], ['미완료', w.open + w.notDone], ['전체', w.total]]
     .map(([k, v]) => `<div><div class="muted">${k}</div><div class="v">${v}개</div></div>`).join('');
-  $('todoWeeks').innerHTML = todoWeeksData.length ? `<table class="r"><tr><th>주</th><th>함</th><th>못 함</th><th>남음</th><th>전체</th></tr>${
-    todoWeeksData.map((w) => `<tr><td>${mdDay(w.from)}~${mdDay(w.to)}${w.current ? ' <span class="chip">이번 주</span>' : ''}</td><td>${w.done}</td><td>${w.notDone}</td><td>${w.open}</td><td>${w.total}</td></tr>`).join('')
-  }</table>` : '<p class="muted">없음</p>';
 }
+
+// 잔디: 칸 = 하루, 세로 = 월~일, 가로 = 주. 할 일 중 한 비율이 높을수록 진하게, 다 하면 가장 진하게.
+function grassLevel(done, total) {
+  if (!total || !done) return 0;
+  if (done >= total) return 4;
+  const r = done / total;
+  return r < 0.34 ? 1 : r < 0.67 ? 2 : 3;
+}
+function renderGrass() {
+  const t = todayKST();
+  const start = addDays(mondayOf(t), -7 * 25);
+  const by = new Map();
+  for (const x of todos) {
+    if (x.date < start) continue;
+    const c = by.get(x.date) || { done: 0, total: 0 };
+    c.total++; if (x.status === 'done') c.done++;
+    by.set(x.date, c);
+  }
+  let html = '<span></span>' + ['월', '', '수', '', '금', '', '일'].map((d) => `<span class="dl">${d}</span>`).join('');
+  for (let w = 0; w < 26; w++) {
+    const mon = addDays(start, 7 * w);
+    // 그 주에 1일이 들어 있으면 위에 달 이름
+    const first = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(mon, d)).find((d) => d.endsWith('-01'));
+    html += `<span class="ml">${first ? `${Number(first.slice(5, 7))}월` : ''}</span>`;
+    for (let d = 0; d < 7; d++) {
+      const day = addDays(mon, d);
+      const c = by.get(day) || { done: 0, total: 0 };
+      const tip = `${mdDay(day)} (${DAYS[d]}) ${c.total ? `완료 ${c.done} / ${c.total}개` : '할 일 없음'}`;
+      html += `<button class="g${grassLevel(c.done, c.total)}${day > t ? ' fut' : ''}${day === t ? ' today' : ''}" title="${tip}" data-gday="${day}"></button>`;
+    }
+  }
+  $('grass').innerHTML = html;
+}
+$('grass').onclick = (ev) => {
+  const b = ev.target.closest('[data-gday]');
+  if (b) { $('tabTodo').onclick(); goDay(b.dataset.gday); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+};
 
 async function loadTodos() {
   const j = await local('/api/todos').then((r) => r.json());
   todos = j.todos; todoWeeksData = j.weeks;
   events = await local('/api/events').then((r) => r.json());
   renderTodos();
+  render();
 }
 
 // ───── 달력·일정 ─────
@@ -511,10 +633,10 @@ function renderCal() {
 function renderEvents() {
   const list = events.filter((x) => x.date === todoDate);
   $('evList').innerHTML = list.length ? list.map((x) => `<li><span class="w">${x.time || '하루 종일'}</span><span class="txt">${esc(x.title)}</span>
-    <button class="mini" data-ev="${x.id}" data-ev-edit="1">고침</button><button class="mini" data-ev="${x.id}" data-ev-del="1">지움</button></li>`).join('') : '<li class="muted">없음</li>';
+    <button class="mini" data-ev="${x.id}" data-ev-move="1">이동</button><button class="mini" data-ev="${x.id}" data-ev-edit="1">수정</button><button class="mini" data-ev="${x.id}" data-ev-del="1">삭제</button></li>`).join('') : '<li class="muted">없음</li>';
 }
 async function evSend(method, body) {
-  const r = await local('/api/events', { method, body: JSON.stringify(body) });
+  const r = await local('/api/events', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) { $('todoMsg').textContent = '실패: ' + j.error; return false; }
   await loadTodos();
@@ -535,12 +657,12 @@ $('evList').onclick = (ev) => {
   const b = ev.target.closest('[data-ev]');
   const x = b && events.find((e) => e.id === b.dataset.ev);
   if (!x) return;
-  if (b.dataset.evDel) return confirm('지울까?') && evSend('DELETE', { id: x.id });
-  const title = prompt('일정 제목', x.title);
-  if (title === null || !title.trim()) return;
-  const time = prompt('시간 (예: 14:30, 비우면 하루 종일)', x.time);
-  if (time === null) return;
-  evSend('PUT', { id: x.id, date: x.date, time: time.trim(), title });
+  const key = { id: x.id, raw: x.raw };
+  if (b.dataset.evDel) return confirm('삭제할까?') && evSend('DELETE', key);
+  if (b.dataset.evMove) return openMove(x, (date, time) => evSend('PUT', { ...key, date, time, title: x.title }));
+  const title = prompt('일정 수정', x.title);
+  if (title === null || !title.trim() || title === x.title) return;
+  evSend('PUT', { ...key, date: x.date, time: x.time, title });
 };
 $('cal').onclick = (ev) => {
   const b = ev.target.closest('[data-day]');
@@ -550,6 +672,7 @@ $('cal').onclick = (ev) => {
 };
 $('prevMonth').onclick = () => { calMonth = addDays(`${calMonth}-01`, -1).slice(0, 7); renderCal(); };
 $('nextMonth').onclick = () => { calMonth = addDays(`${calMonth}-28`, 7).slice(0, 7); renderCal(); };
+
 
 async function todoSend(method, body) {
   $('todoMsg').textContent = '';
@@ -584,13 +707,37 @@ $('todoList').onclick = (ev) => {
   if (!x) return;
   const key = { id: x.id, raw: x.raw };
   // 같은 상태를 다시 누르면 남음으로 돌린다
-  if (b.dataset.st) return todoSend('PUT', { ...key, status: x.status === b.dataset.st ? 'open' : b.dataset.st });
-  if (b.dataset.move) return todoSend('PUT', { ...key, date: addDays(x.date, 1) });
-  if (b.dataset.del) return confirm('지울까?') && todoSend('DELETE', key);
+  if (b.dataset.check) return todoSend('PUT', { ...key, status: b.checked ? 'done' : 'open' });
+  if (b.dataset.move) return openMove(x, (date, time) => todoSend('PUT', { ...key, date, time }));
+  if (b.dataset.del) return confirm('삭제할까?') && todoSend('DELETE', key);
   if (b.dataset.editTodo) {
-    const text = prompt('할 일 고치기', x.text);
+    const text = prompt('할 일 수정', x.text);
     if (text !== null && text.trim() && text !== x.text) todoSend('PUT', { ...key, text });
   }
+};
+
+// ───── 이동 창: 날짜·시간 고르기 (할 일·일정 같이) ─────
+$('moveH').innerHTML = '<option value="">--</option>' + Array.from({ length: 24 }, (_, i) => `<option>${pad(i)}</option>`).join('');
+$('moveM').innerHTML = Array.from({ length: 12 }, (_, i) => `<option>${pad(i * 5)}</option>`).join('');
+let moveDone = null;
+function openMove(x, done) {
+  $('moveWhat').textContent = x.text || x.title;
+  $('moveDate').value = x.date;
+  const [h, m] = (x.time || ':').split(':');
+  $('moveH').value = h || '';
+  const mm = m ? pad(Math.round(Number(m) / 5) * 5 % 60) : '00';
+  $('moveM').value = mm;
+  moveDone = done;
+  $('moveDlg').returnValue = '';
+  $('moveDlg').showModal();
+}
+$('moveDlg').onclose = () => {
+  if ($('moveDlg').returnValue !== 'ok' || !moveDone || !$('moveDate').value) return;
+  const time = $('moveH').value ? `${$('moveH').value}:${$('moveM').value}` : '';
+  const date = $('moveDate').value;
+  moveDone(date, time);
+  moveDone = null;
+  goDay(date);
 };
 
 const TABS = { tabWrite: 'write', tabTodo: 'todo', tabView: 'view' };
@@ -614,6 +761,9 @@ $('wipeBtn').onclick = async () => {
   if (!confirm('이 브라우저의 기록과 할 일을 전부 지울까요? 되돌릴 수 없어요. (먼저 내보내기를 권해요)')) return;
   wipeAll(); $('fileMsg').textContent = '지웠어요'; await Promise.all([load(), loadTodos()]);
 };
+$('prevP').onclick = () => shiftPeriod(-1);
+$('nextP').onclick = () => shiftPeriod(1);
+$('nowP').onclick = () => { pfrom = periodNow(); render(); };
 fillNow();
 load();
 loadTodos();

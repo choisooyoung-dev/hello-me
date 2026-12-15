@@ -1,6 +1,6 @@
 // 서버 대신 이 브라우저(localStorage)에 저장한다. 기록은 이 기기·이 브라우저 밖으로 나가지 않는다.
 // 페이지 코드는 local('/api/...') 를 fetch 처럼 부른다.
-const KEY = 'watchingMe.v1';
+const KEY = 'helloMe.v1';
 const MOOD_LIST = ['😫', '😞', '😐', '🙂', '😄']; // 값 1~5 (화면엔 숫자 안 보임)
 const TAG_LIST = ['기상', '취침', '할 일 함', '할 일 못 함', '10초 룰'];
 const TODO_ST = { open: '⬜', done: '✅', notDone: '❌' };
@@ -46,9 +46,9 @@ function validate({ date, time, mood, tags = [], text }) {
 
 const byTime = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
 const entriesOut = () => [...db.entries].sort(byTime).map((e) => ({ ...e, raw: e.id }));
-const todosOut = () => [...db.todos].sort((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq).map((t) => ({ ...t, day: dayOf(t.date), raw: t.id }));
+const todosOut = () => [...db.todos].sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) || a.seq - b.seq).map((t) => ({ ...t, day: dayOf(t.date), raw: t.id }));
 
-// ── 통계 (watchingMe 로컬판 lib.js 와 같은 계산) ──
+// ── 통계 (로컬판 lib.js 와 같은 계산) ──
 function minutes(t) { if (!/^\d\d:\d\d$/.test(t)) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; }
 function hhmm(min) { min = ((Math.round(min) % 1440) + 1440) % 1440; return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`; }
 function avgT(list, night) {
@@ -132,7 +132,7 @@ function handle(method, url, body) {
     if (method === 'POST') {
       const text = cleanText(body.text, ' ');
       if (!text) throw new Error('할 일을 적어 줘');
-      db.todos.push({ id: newId(), seq: Date.now(), date: checkDate(body.date), status: 'open', text, at: '' });
+      db.todos.push({ id: newId(), seq: Date.now(), date: checkDate(body.date), time: '', status: 'open', text, at: '' });
     } else if (method === 'PUT') {
       const t = db.todos[findIn(db.todos, body.id)];
       if (body.status !== undefined) {
@@ -142,6 +142,10 @@ function handle(method, url, body) {
       }
       if (body.text !== undefined) { const x = cleanText(body.text, ' '); if (!x) throw new Error('할 일을 적어 줘'); t.text = x; }
       if (body.date !== undefined) { t.date = checkDate(body.date); t.seq = Date.now(); }
+      if (body.time !== undefined) {
+        if (body.time && !/^\d{2}:\d{2}$/.test(body.time)) throw new Error('시간 오류');
+        t.time = body.time;
+      }
     } else if (method === 'DELETE') { db.todos.splice(findIn(db.todos, body.id), 1); }
     saveDb(); return { saved: true };
   }
@@ -166,22 +170,22 @@ function local(url, opts = {}) {
 
 // ── 내보내기·불러오기·전부 지우기 ──
 function exportJson() {
-  const blob = new Blob([JSON.stringify({ app: 'watchingMe', version: 1, ...db }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: 'hello-me', version: 1, ...db }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `watchingMe-${today()}.json`;
+  a.download = `hello-me-${today()}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 // 같은 id 는 건너뛰고 합친다 (두 기기 기록을 합칠 수 있게)
 function importJson(text) {
   const j = JSON.parse(text);
-  if (!j || !Array.isArray(j.entries) || !Array.isArray(j.todos)) throw new Error('watchingMe 파일이 아니에요');
+  if (!j || !Array.isArray(j.entries) || !Array.isArray(j.todos)) throw new Error('Hello, Me 파일이 아니에요');
   const okId = (id) => typeof id === 'string' && /^[\w.-]{1,64}$/.test(id) && !have.has(id) && !!have.add(id);
   const have = new Set([...db.entries, ...db.todos, ...db.events].map((x) => x.id));
   let n = 0;
   for (const e of j.entries) if (okId(e.id)) { try { db.entries.push({ id: e.id, ...validate({ ...e, text: String(e.text || '').replace(/<br>/g, '\n') }) }); n++; } catch {} }
-  for (const t of j.todos) if (okId(t.id) && TODO_ST[t.status]) { db.todos.push({ id: t.id, seq: Number(t.seq) || Date.now(), date: checkDate(t.date), status: t.status, text: cleanText(t.text, ' '), at: /^\d\d:\d\d$/.test(t.at) ? t.at : '' }); n++; }
+  for (const t of j.todos) if (okId(t.id) && TODO_ST[t.status]) { db.todos.push({ id: t.id, seq: Number(t.seq) || Date.now(), date: checkDate(t.date), status: t.status, time: /^\d\d:\d\d$/.test(t.time) ? t.time : '', text: cleanText(t.text, ' '), at: /^\d\d:\d\d$/.test(t.at) ? t.at : '' }); n++; }
   for (const v of j.events || []) if (okId(v.id)) { try { db.events.push({ id: v.id, ...checkEvent(v) }); n++; } catch {} }
   if (j.start && (!db.start || j.start < db.start)) db.start = checkDate(j.start);
   saveDb();
