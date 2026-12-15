@@ -7,15 +7,15 @@
 
 **[바로 써 보기 →](https://choisooyoung-dev.github.io/hello-me/)**
 
+<img src="docs/pc-main.png" alt="PC 화면: 모아보기, 기록, 할 일·일정">
+
+휴대폰에서는 기록 / 할 일·일정 / 모아보기를 탭으로 나눠 봐요.
+
 <p>
-  <img src="docs/record.png" width="32%" alt="기록">
-  <img src="docs/todo.png" width="32%" alt="할 일·일정">
-  <img src="docs/review-light.png" width="32%" alt="모아보기">
+  <img src="docs/m-record.png" width="32%" alt="모바일 기록">
+  <img src="docs/m-todo.png" width="32%" alt="모바일 할 일·일정">
+  <img src="docs/m-review.png" width="32%" alt="모바일 모아보기">
 </p>
-
-PC에서는 한 화면에 모아보기, 기록, 할 일·일정이 나란히 보여요.
-
-<img src="docs/pc.png" alt="PC 화면">
 
 ## 주요 기능
 
@@ -29,8 +29,6 @@ PC에서는 한 화면에 모아보기, 기록, 할 일·일정이 나란히 보
 - **할 일 잔디** — 해낸 만큼 진해지는 26주 잔디.
 - **구글 드라이브 동기화** — 구글 계정으로 연결하면 PC와 휴대폰에서 같은 기록을 봐요.
 - **라이트 · 다크 모드** — 메뉴 → 화면에서 자동 / 라이트 / 다크를 골라요.
-
-<img src="docs/grass-light.png" width="60%" alt="할 일 잔디">
 
 ## 사용법
 
@@ -46,7 +44,7 @@ PC에서는 한 화면에 모아보기, 기록, 할 일·일정이 나란히 보
 
 ### PC와 휴대폰에서 같이 쓰기
 
-<img src="docs/menu.png" width="45%" alt="메뉴">
+<img src="docs/pc-menu.png" width="40%" alt="설정 메뉴">
 
 1. 메뉴 → 구글 드라이브 → **구글로 연결**을 누르고 구글 계정으로 로그인해요.
 2. 다른 기기에서도 같은 계정으로 연결하면 같은 기록이 보여요.
