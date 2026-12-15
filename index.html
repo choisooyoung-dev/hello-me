@@ -4,6 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Hello, Me</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-title" content="Hello, Me" />
+<meta name="theme-color" content="#6b8f71" />
 <script>
   // 화면이 그려지기 전에 테마를 정해서 깜빡이지 않게
   try { const t = localStorage.getItem('helloMe.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
