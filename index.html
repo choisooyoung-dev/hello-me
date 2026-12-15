@@ -318,7 +318,7 @@
   </div>
 </main>
 
-<script src="store.js"></script>
+<script src="store.js?v=925c5780"></script>
 <script>
 const MOODS = [
   { e: '😄', name: '아주 좋음', v: 5 },
@@ -927,7 +927,8 @@ $('evList').onclick = (ev) => {
   if (!x) return;
   const key = { id: x.id, raw: x.raw };
   if (b.dataset.evDel) return confirm('삭제할까?') && evSend('DELETE', key);
-  if (b.dataset.evCheck) return evSend('PUT', { ...key, date: x.date, time: x.time, endDate: x.endDate, endTime: x.endTime, title: x.title, status: b.checked ? 'done' : 'open' });
+  // 저장이 안 되면 체크를 되돌린다
+  if (b.dataset.evCheck) return evSend('PUT', { ...key, date: x.date, time: x.time, endDate: x.endDate, endTime: x.endTime, title: x.title, status: b.checked ? 'done' : 'open' }).then((ok) => { if (!ok) b.checked = !b.checked; });
   openEvEdit(x);
 };
 $('cal').onclick = (ev) => {
