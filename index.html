@@ -19,6 +19,20 @@
   * { box-sizing: border-box; }
   body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Pretendard", sans-serif; background:var(--bg); color:var(--ink); }
   main { max-width: 640px; margin: 0 auto; padding: 32px 20px 64px; }
+  .pc { display:none; }
+  /* PC: 탭 없이 한 화면에. 왼쪽 모아보기(통계), 오른쪽 기록·할 일. 넓으면 세 칸 */
+  @media (min-width: 1000px) {
+    main { max-width: 1480px; padding: 28px 28px 64px; }
+    nav { display:none !important; }
+    .mob { display:none !important; }
+    .pc { display:inline; }
+    .cols { display:grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: "view write" "view todo"; grid-template-rows: auto 1fr; gap: 0 24px; align-items:start; }
+    .cols > section { display:block !important; min-width:0; }
+    #view { grid-area: view; } #write { grid-area: write; } #todo { grid-area: todo; }
+  }
+  @media (min-width: 1400px) {
+    .cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "view write todo"; grid-template-rows: auto; }
+  }
   h1 { font-size: 20px; margin: 0 0 4px; }
   .sub { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
   nav { display:flex; gap:8px; margin-bottom: 20px; }
@@ -150,7 +164,7 @@
 </head>
 <body>
 <main>
-  <div class="top"><h1>Hello, Me</h1><button class="theme" id="menuBtn" aria-label="메뉴">☰ 메뉴</button></div>
+  <div class="top"><h1>Hello, Me</h1><button class="theme" id="menuBtn" aria-label="메뉴"><span class="mob">☰ 메뉴</span><span class="pc">⚙️ 설정</span></button></div>
 
   <nav>
     <button id="tabWrite" class="on">기록</button>
@@ -158,6 +172,7 @@
     <button id="tabView">모아보기</button>
   </nav>
 
+  <div class="cols">
   <section id="write">
     <div class="card">
       <div class="moods" id="moods"></div>
@@ -211,7 +226,7 @@
   </section>
 
   <dialog id="menuDlg" class="sheet">
-    <div class="menuhead"><h2 style="margin:0">메뉴</h2><button class="x" id="menuClose" aria-label="닫기">✕</button></div>
+    <div class="menuhead"><h2 style="margin:0"><span class="mob">메뉴</span><span class="pc">설정</span></h2><button class="x" id="menuClose" aria-label="닫기">✕</button></div>
     <div class="menu">
       <button id="tipsBtn">💡 팁 모아보기</button>
       <div class="menurow"><span>화면</span><div class="seg" id="themeSeg"></div></div>
@@ -227,6 +242,10 @@
         <div class="msg" id="fileMsg"></div>
       </div>
     </div>
+  </dialog>
+  <dialog id="allDlg" class="sheet">
+    <div class="menuhead"><h2 style="margin:0" id="allTitle">기록 전체</h2><button class="x" id="allClose" aria-label="닫기">✕</button></div>
+    <ul class="list" id="allFull"></ul>
   </dialog>
   <dialog id="tipsDlg" class="sheet">
     <div class="menuhead"><h2 style="margin:0">팁 모아보기</h2><button class="x" id="tipsClose" aria-label="닫기">✕</button></div>
@@ -284,8 +303,9 @@
     </div>
     <div class="card"><h2>감정별 횟수</h2><div id="dist"></div></div>
     <div class="card"><h2>요일별</h2><div class="grid" id="byDay"></div></div>
-    <div class="card"><h2>기록</h2><ul class="list" id="all"></ul></div>
+    <div class="card"><h2>기록</h2><ul class="list" id="all"></ul><button class="sub2" id="allBtn" style="margin-top:12px;width:100%" hidden></button></div>
   </section>
+  </div>
 </main>
 
 <script src="store.js"></script>
@@ -475,7 +495,7 @@ $('del').onclick = () => {
 };
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-edit]');
-  if (b) startEdit(b.dataset.edit);
+  if (b) { if ($('allDlg').open) $('allDlg').close(); startEdit(b.dataset.edit); }
 });
 
 const DAY_MS = 86400e3;
@@ -587,7 +607,16 @@ function render() {
   const top = topKeywords(inR);
   $('kw').innerHTML = top.length ? `<div class="kw">${top.map(([k, n]) => `<span>#${esc(k)}<b>${n}</b></span>`).join('')}</div>` : '<p class="muted" style="margin:0">찾은 감정 말 없음</p>';
   const list = inR.filter((x) => x.value);
-  $('all').innerHTML = inR.length ? [...inR].reverse().map((x) => li(x, true)).join('') : '<li class="muted">없음</li>';
+  // 기록은 최근 5개만, 나머지는 「전체 보기」 창에서
+  const rev = [...inR].reverse();
+  $('all').innerHTML = rev.length ? rev.slice(0, 5).map((x) => li(x, true)).join('') : '<li class="muted">없음</li>';
+  $('allBtn').hidden = rev.length <= 5;
+  $('allBtn').textContent = `전체 보기 (${rev.length}개)`;
+  $('allBtn').onclick = () => {
+    $('allTitle').textContent = `기록 전체 · ${$('pTitle').textContent}`;
+    $('allFull').innerHTML = rev.map((x) => li(x, true)).join('');
+    $('allDlg').showModal();
+  };
   if (!list.length) {
     $('summary').innerHTML = '<p class="muted" style="margin:0">감정 기록 없음</p>';
     $('dist').innerHTML = $('byDay').innerHTML = '';
@@ -986,6 +1015,7 @@ showTheme();
 $('menuBtn').onclick = () => $('menuDlg').showModal();
 $('menuClose').onclick = () => $('menuDlg').close();
 $('tipsClose').onclick = () => $('tipsDlg').close();
+$('allClose').onclick = () => $('allDlg').close();
 $('tipsBtn').onclick = () => {
   $('tipsAll').innerHTML = TIPS.map((t) => `<div class="tip"><span class="badge">Tip</span><span class="when">${t.when}</span><p>${t.text.map(esc).join('<br>')}</p></div>`).join('');
   $('menuDlg').close();
