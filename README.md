@@ -38,11 +38,11 @@
 ## 직접 띄워 보기
 
 빌드 없는 HTML·JavaScript 페이지다 (`index.html` 화면, `store.js` 저장·통계).
-`index.html` 을 브라우저로 바로 열면 된다. 로컬 서버로 띄우려면:
-
 ```bash
-npx serve
+npm start
 ```
+
+http://localhost:3000 을 연다. `index.html` 을 브라우저로 바로 열어도 된다.
 
 ## 라이선스
 

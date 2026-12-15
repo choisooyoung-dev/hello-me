@@ -1,0 +1,7 @@
+{
+  "name": "hello-me",
+  "private": true,
+  "scripts": {
+    "start": "npx serve ."
+  }
+}
