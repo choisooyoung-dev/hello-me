@@ -179,6 +179,7 @@
   .todos .mini { background:none; border:0; color:var(--muted); cursor:pointer; font-size:12px; padding:0 2px; white-space:nowrap; }
   .syncbar { display:flex; align-items:center; gap:10px; margin:0 0 16px; padding:10px 14px; border-radius:10px; background: color-mix(in srgb, var(--accent) 10%, transparent); border:1px solid color-mix(in srgb, var(--accent) 30%, transparent); font-size:14px; }
   .syncbar[hidden] { display:none; }
+  .menusec .msg:empty { display:none; } /* 안내 문구가 없을 때 아래 빈 여백이 생기지 않게 */
   .syncbar span { flex:1; }
   .syncbar button { padding:6px 12px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; white-space:nowrap; }
 </style>
@@ -261,8 +262,8 @@
           <button class="sub2" id="gdSyncBtn" hidden>지금 동기화</button>
           <button class="sub2" id="gdOff" hidden>연결 끊기</button>
         </div>
-        <p class="muted" id="gdLast" style="margin:8px 0 0;font-size:13px" hidden></p>
-        <div class="msg" id="gdMsg"></div>
+        <p class="muted" id="gdLast" style="margin:12px 0 0;font-size:13px" hidden></p>
+        <div class="msg" id="gdMsg" hidden></div>
       </div>
       <div class="menusec">
         <h3>내 기록 파일</h3>
@@ -347,7 +348,7 @@
 </main>
 
 <script src="store.js?v=a7f8ed9e"></script>
-<script src="sync.js?v=a9e9f155"></script>
+<script src="sync.js?v=a4ee43a2"></script>
 <script>
 const MOODS = [
   { e: '😄', name: '아주 좋음', v: 5 },

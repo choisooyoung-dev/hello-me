@@ -144,6 +144,7 @@ function gdShow(busyText, err) {
   $('gdConnect').hidden = on || !GOOGLE_CLIENT_ID;
   $('gdSyncBtn').hidden = $('gdOff').hidden = !on;
   $('gdMsg').textContent = busyText || (err ? '실패: ' + err : '');
+  $('gdMsg').hidden = !$('gdMsg').textContent; // 빈 줄이 아래 여백을 만들지 않게
   // 위쪽 안내: 연결돼 있는데 이 탭에서 아직 동기화 안 했거나, 동기화 못 한 변경이 있고 토큰이 없을 때
   const need = on && !gd.busy && (!gd.syncedThisTab || (gd.st.dirty && !gdHasToken()) || err);
   $('syncBar').hidden = !(need || (on && busyText));
