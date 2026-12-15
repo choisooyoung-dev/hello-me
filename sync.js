@@ -27,10 +27,14 @@ function gdLoadLib() {
     document.head.appendChild(s);
   });
 }
-// 버튼을 누른 순간에 불러야 한다 (구글 로그인 창이 팝업이라서)
-async function gdGetToken() {
-  if (gdHasToken()) return gd.token.v;
-  await gdLoadLib();
+// 버튼을 누른 그 순간(같은 호출 안)에 로그인 창을 열어야 한다. 아이폰 사파리는 await 한 번만 끼어도 팝업을 막는다.
+// 그래서 구글 로그인 라이브러리는 미리 불러 두고(연결돼 있으면 페이지 열 때, 아니면 메뉴를 열 때), 여기서는 기다리지 않는다.
+function gdGetToken() {
+  if (gdHasToken()) return Promise.resolve(gd.token.v);
+  if (!window.google?.accounts?.oauth2) {
+    gdLoadLib().catch(() => {});
+    return Promise.reject(new Error('구글 로그인을 준비하고 있어요. 잠시 뒤 다시 눌러 주세요'));
+  }
   return new Promise((ok, bad) => {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
@@ -43,11 +47,12 @@ async function gdGetToken() {
         sessionStorage.setItem(GD_TOKEN, JSON.stringify(gd.token));
         ok(gd.token.v);
       },
-      error_callback: (e) => bad(new Error(e.type === 'popup_closed' ? '구글 로그인 창이 닫혔어요' : '구글 로그인 창을 열지 못했어요')),
+      error_callback: (e) => bad(new Error(e.type === 'popup_closed' ? '구글 로그인 창이 닫혔어요' : e.type === 'popup_failed_to_open' ? '로그인 창이 막혔어요. 사파리 설정에서 팝업 차단을 확인해 주세요' : '구글 로그인 창을 열지 못했어요')),
     });
     client.requestAccessToken({ prompt: gd.st.on ? '' : 'consent' });
   });
 }
+if (GOOGLE_CLIENT_ID && gd.st.on) gdLoadLib().catch(() => {});
 
 async function gdFetch(url, opts = {}) {
   const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${gd.token.v}`, ...(opts.headers || {}) } });
@@ -86,9 +91,10 @@ async function gdUpload(data) {
 async function gdSync({ interactive = false } = {}) {
   if (gd.busy) return;
   if (!gdHasToken() && !interactive) { gdShow(); return; }
+  const tokenP = gdGetToken(); // 기다리기 전에 바로 부른다 (위 설명)
   gd.busy = true; gdShow('동기화 중…');
   try {
-    await gdGetToken();
+    await tokenP;
     if (!gd.st.email) {
       try { gd.st.email = (await (await gdFetch('https://www.googleapis.com/oauth2/v3/userinfo')).json()).email || ''; } catch {}
     }

@@ -352,7 +352,7 @@
 </main>
 
 <script src="store.js?v=a7f8ed9e"></script>
-<script src="sync.js?v=a4ee43a2"></script>
+<script src="sync.js?v=b384f1f6"></script>
 <script>
 const MOODS = [
   { e: '😄', name: '아주 좋음', v: 5 },
@@ -1124,6 +1124,8 @@ window.helloRefresh = () => Promise.all([load(), loadTodos(), loadTags()]);
 $('gdConnect').onclick = $('gdSyncBtn').onclick = $('syncGo').onclick = () => gdSync({ interactive: true });
 $('gdOff').onclick = () => { if (confirm('구글 드라이브 연결을 끊을까요? 이 브라우저의 기록과 드라이브의 기록은 그대로 남아요.')) gdDisconnect(); };
 gdShow();
+// 메뉴를 열면 구글 로그인 라이브러리를 미리 불러 둔다 (「구글로 연결」을 누른 순간 바로 창을 열 수 있게)
+$('menuBtn').addEventListener('click', () => { if (GOOGLE_CLIENT_ID) gdLoadLib().catch(() => {}); });
 $('exportBtn').onclick = () => { exportJson(); $('fileMsg').textContent = '내보냈어요 (다운로드 폴더)'; };
 $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = async () => {
