@@ -2,7 +2,11 @@
 // 페이지 코드는 local('/api/...') 를 fetch 처럼 부른다.
 const KEY = 'helloMe.v1';
 const MOOD_LIST = ['😫', '😞', '😐', '🙂', '😄']; // 값 1~5 (화면엔 숫자 안 보임)
-const TAG_LIST = ['할 일 함', '할 일 못 함', '기상', '취침']; // 뒤 둘은 예전 태그 (버튼 없음, 고칠 때 지워지지 않게)
+const TAG_LIST = ['할 일 함', '할 일 못 함']; // 기본 태그. 그 밖의 태그는 사용자가 만든다 (db.tags)
+function cleanTag(t) {
+  const x = String(t || '').trim().replace(/[|,]/g, ' ').replace(/\s+/g, ' ');
+  return x.length >= 1 && x.length <= 20 ? x : '';
+}
 const TODO_ST = { open: '⬜', done: '✅', notDone: '❌' };
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 const D_MS = 86400e3;
@@ -10,9 +14,9 @@ const D_MS = 86400e3;
 function loadDb() {
   try {
     const j = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (j && Array.isArray(j.entries) && Array.isArray(j.todos)) return { events: [], ...j };
+    if (j && Array.isArray(j.entries) && Array.isArray(j.todos)) return { events: [], tags: [], ...j };
   } catch {}
-  return { entries: [], todos: [], events: [] };
+  return { entries: [], todos: [], events: [], tags: [] };
 }
 let db = loadDb();
 function saveDb() { localStorage.setItem(KEY, JSON.stringify(db)); }
@@ -34,7 +38,7 @@ function checkDate(date) {
 }
 
 function validate({ date, time, mood, tags = [], text }) {
-  const okTags = TAG_LIST.filter((t) => tags.includes(t));
+  const okTags = [...new Set((Array.isArray(tags) ? tags : []).map(cleanTag).filter(Boolean))];
   if (mood && !MOOD_LIST.includes(mood)) throw new Error('감정 값 오류');
   if (okTags.includes('할 일 함') && okTags.includes('할 일 못 함')) throw new Error('할 일 함과 할 일 못 함은 같이 고를 수 없어요');
   if (!mood && !okTags.length) throw new Error('감정이나 태그를 선택');
@@ -110,6 +114,18 @@ function handle(method, url, body) {
     saveDb(); return { saved: true, pushed: true };
   }
   if (url === '/api/weeks') return weeks();
+  if (url === '/api/tags') {
+    if (method !== 'GET') {
+      const t = cleanTag(body.tag);
+      if (!t) throw new Error('태그는 1~20자');
+      if (method === 'POST') {
+        if (TAG_LIST.includes(t) || db.tags.includes(t)) throw new Error('이미 있는 태그');
+        db.tags.push(t);
+      } else db.tags = db.tags.filter((x) => x !== t);
+      saveDb();
+    }
+    return { base: TAG_LIST, mine: db.tags };
+  }
   if (url === '/api/todos') {
     if (method === 'GET') return { todos: todosOut(), weeks: todoWeeks() };
     if (method === 'POST') {
@@ -170,7 +186,8 @@ function importJson(text) {
   for (const e of j.entries) if (okId(e.id)) { try { db.entries.push({ id: e.id, ...validate({ ...e, text: String(e.text || '').replace(/<br>/g, '\n') }) }); n++; } catch {} }
   for (const t of j.todos) if (okId(t.id) && TODO_ST[t.status]) { db.todos.push({ id: t.id, seq: Number(t.seq) || Date.now(), date: checkDate(t.date), status: t.status, time: /^\d\d:\d\d$/.test(t.time) ? t.time : '', text: cleanText(t.text, ' '), at: /^\d\d:\d\d$/.test(t.at) ? t.at : '' }); n++; }
   for (const v of j.events || []) if (okId(v.id)) { try { db.events.push({ id: v.id, ...checkEvent(v) }); n++; } catch {} }
+  for (const t of Array.isArray(j.tags) ? j.tags : []) { const x = cleanTag(t); if (x && !TAG_LIST.includes(x) && !db.tags.includes(x)) db.tags.push(x); }
   saveDb();
   return n;
 }
-function wipeAll() { db = { entries: [], todos: [], events: [] }; saveDb(); }
+function wipeAll() { db = { entries: [], todos: [], events: [], tags: [] }; saveDb(); }

@@ -52,6 +52,8 @@
   .grid .e { font-size:22px; }
   .tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
   .tags button { padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--ink); cursor:pointer; font-size:14px; }
+  .tags .tagtool { border-style:dashed; color:var(--muted); }
+  .tags button.del { border-color: color-mix(in srgb, #d9534f 50%, transparent); color:#d9534f; }
   .tags button.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .stage { padding:14px 16px; border-radius:12px; background: color-mix(in srgb, var(--accent) 12%, transparent); margin-bottom:16px; font-size:14px; line-height:1.6; }
   .stage b { color: var(--accent); }
@@ -237,7 +239,9 @@ const MOODS = [
   { e: '😞', name: '안 좋음', v: 2 },
   { e: '😫', name: '힘듦', v: 1 },
 ];
-const TAGS = ['할 일 함', '할 일 못 함'];
+let TAGS = ['할 일 함', '할 일 못 함']; // 기본 태그 + 내가 만든 태그 (서버에서 받아 옴)
+let MY_TAGS = [];
+let tagEdit = false;
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 const $ = (id) => document.getElementById(id);
 let picked = null;
@@ -262,16 +266,56 @@ for (const m of MOODS) {
 }
 // 태그 버튼. 할 일 함 / 할 일 못 함은 둘 중 하나만 (하나를 누르면 다른 하나는 꺼짐)
 const EXCLUSIVE = { '할 일 함': '할 일 못 함', '할 일 못 함': '할 일 함' };
-for (const t of TAGS) {
-  const b = document.createElement('button');
-  b.textContent = t;
-  b.onclick = () => {
-    if (pickedTags.has(t)) pickedTags.delete(t);
-    else { pickedTags.add(t); if (EXCLUSIVE[t]) pickedTags.delete(EXCLUSIVE[t]); }
-    [...$('tags').children].forEach((x) => x.classList.toggle('on', pickedTags.has(x.textContent)));
-    canSave();
+function renderTags() {
+  const box = $('tags');
+  box.innerHTML = '';
+  for (const t of [...TAGS, ...MY_TAGS]) {
+    const b = document.createElement('button');
+    b.textContent = t;
+    b.dataset.tag = t;
+    const mine = MY_TAGS.includes(t);
+    if (tagEdit && mine) { b.textContent = `${t} ×`; b.classList.add('del'); }
+    b.classList.toggle('on', !tagEdit && pickedTags.has(t));
+    b.onclick = async () => {
+      if (tagEdit) {
+        if (!mine || !confirm(`「${t}」 태그 버튼을 지울까요? (이미 적은 기록의 태그는 남아요)`)) return;
+        return saveTags('DELETE', t);
+      }
+      if (pickedTags.has(t)) pickedTags.delete(t);
+      else { pickedTags.add(t); if (EXCLUSIVE[t]) pickedTags.delete(EXCLUSIVE[t]); }
+      renderTags();
+      canSave();
+    };
+    box.append(b);
+  }
+  const add = document.createElement('button');
+  add.textContent = '+ 태그';
+  add.className = 'tagtool';
+  add.onclick = async () => {
+    const t = prompt('새 태그 이름 (예: 기상, 취침, 운동)');
+    if (t && t.trim()) saveTags('POST', t.trim());
   };
-  $('tags').append(b);
+  box.append(add);
+  if (MY_TAGS.length) {
+    const ed = document.createElement('button');
+    ed.textContent = tagEdit ? '완료' : '편집';
+    ed.className = 'tagtool';
+    ed.onclick = () => { tagEdit = !tagEdit; renderTags(); };
+    box.append(ed);
+  }
+}
+async function saveTags(method, tag) {
+  const r = await local('/api/tags', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tag }) });
+  const j = await r.json();
+  if (!r.ok) { $('msg').textContent = '실패: ' + j.error; return; }
+  MY_TAGS = j.mine;
+  if (!MY_TAGS.length) tagEdit = false;
+  renderTags();
+}
+async function loadTags() {
+  const j = await local('/api/tags').then((r) => r.json());
+  TAGS = j.base; MY_TAGS = j.mine;
+  renderTags();
 }
 
 let editing = null; // 고치는 중인 기록
@@ -304,7 +348,8 @@ function resetForm() {
   $('text').value = '';
   picked = null;
   pickedTags = new Set();
-  document.querySelectorAll('#moods button, #tags button').forEach((x) => x.classList.remove('on'));
+  document.querySelectorAll('#moods button').forEach((x) => x.classList.remove('on'));
+  tagEdit = false; renderTags();
   touched = false;
   $('noTime').checked = false; T.disabled = false;
   fillNow();
@@ -322,7 +367,7 @@ function startEdit(id) {
   picked = x.mood || null;
   pickedTags = new Set(x.tags);
   [...$('moods').children].forEach((b, i) => b.classList.toggle('on', MOODS[i].e === picked));
-  [...$('tags').children].forEach((b) => b.classList.toggle('on', pickedTags.has(b.textContent)));
+  tagEdit = false; renderTags();
   $('text').value = x.text.replace(/<br>/g, '\n');
   $('date').value = x.date;
   T.value = x.time === '--:--' ? '' : x.time;
@@ -745,12 +790,12 @@ $('importFile').onchange = async () => {
   const f = $('importFile').files[0];
   $('importFile').value = '';
   if (!f) return;
-  try { const n = importJson(await f.text()); $('fileMsg').textContent = `${n}개 불러왔어요`; await Promise.all([load(), loadTodos()]); }
+  try { const n = importJson(await f.text()); $('fileMsg').textContent = `${n}개 불러왔어요`; await Promise.all([load(), loadTodos(), loadTags()]); }
   catch (e) { $('fileMsg').textContent = '실패: ' + e.message; }
 };
 $('wipeBtn').onclick = async () => {
   if (!confirm('이 브라우저의 기록·할 일·일정을 전부 지울까요? 되돌릴 수 없어요. (먼저 내보내기를 권해요)')) return;
-  wipeAll(); $('fileMsg').textContent = '지웠어요'; await Promise.all([load(), loadTodos()]);
+  wipeAll(); $('fileMsg').textContent = '지웠어요'; await Promise.all([load(), loadTodos(), loadTags()]);
 };
 $('prevP').onclick = () => shiftPeriod(-1);
 $('nextP').onclick = () => shiftPeriod(1);
@@ -767,6 +812,7 @@ $('themeBtn').onclick = () => {
 };
 showTheme();
 fillNow();
+loadTags();
 load();
 loadTodos();
 </script>
