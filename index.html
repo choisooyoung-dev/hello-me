@@ -187,9 +187,14 @@
   .menusec .msg:empty { display:none; } /* 안내 문구가 없을 때 아래 빈 여백이 생기지 않게 */
   .syncbar span { flex:1; }
   .syncbar button { padding:6px 12px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; white-space:nowrap; }
+  /* 홈 화면 앱에서 맨 위를 끌어 내리면 새로고침 */
+  .ptr { position:fixed; top:0; left:50%; transform:translate(-50%,-48px); z-index:60; padding:6px 14px; border-radius:999px;
+    background:var(--card); color:var(--ink); border:1px solid var(--line); font-size:13px; pointer-events:none; transition:transform .15s; }
+  .ptr.pull { transition:none; }
 </style>
 </head>
 <body>
+<div class="ptr" id="ptr" aria-hidden="true">↓ 새로고침</div>
 <main>
   <div class="top"><h1><img src="icons/icon.svg" alt="">Hello, Me</h1><button class="theme" id="menuBtn" aria-label="메뉴"><span class="mob">☰ 메뉴</span><span class="pc">⚙️ 설정</span></button></div>
   <div class="syncbar" id="syncBar" hidden><span id="syncText"></span><button id="syncGo">동기화</button></div>
@@ -1123,6 +1128,31 @@ for (const [btn, sec] of Object.entries(TABS)) {
   };
 }
 window.helloRefresh = () => Promise.all([load(), loadTodos(), loadTags()]);
+
+// 홈 화면 앱(standalone)에는 새로고침 버튼이 없어서, 맨 위에서 아래로 끌어 내리면 새로고침한다. 사파리 브라우저는 원래 있어서 안 켬.
+if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
+  const el = $('ptr'), PULL = 80;
+  let y0 = null, d = 0;
+  const scrolledInside = (t) => { for (let n = t; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
+  addEventListener('touchstart', (e) => {
+    const top = (document.scrollingElement || document.documentElement).scrollTop <= 0;
+    y0 = e.touches.length === 1 && top && !document.querySelector('dialog[open]') && !scrolledInside(e.target) ? e.touches[0].clientY : null;
+    d = 0;
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (y0 === null) return;
+    d = e.touches[0].clientY - y0;
+    el.classList.add('pull');
+    el.style.transform = `translate(-50%, ${Math.min(Math.max(d, 0), 130) / 2 - 48}px)`;
+    el.textContent = d > PULL ? '놓으면 새로고침' : '↓ 새로고침';
+  }, { passive: true });
+  addEventListener('touchend', () => {
+    el.classList.remove('pull');
+    if (y0 !== null && d > PULL) { el.style.transform = 'translate(-50%, 12px)'; el.textContent = '새로고침…'; location.reload(); }
+    else el.style.transform = '';
+    y0 = null; d = 0;
+  });
+}
 $('gdConnect').onclick = $('gdSyncBtn').onclick = $('syncGo').onclick = () => gdSync({ interactive: true });
 $('gdOff').onclick = () => { if (confirm('구글 드라이브 연결을 끊을까요? 이 브라우저의 기록과 드라이브의 기록은 그대로 남아요.')) gdDisconnect(); };
 gdShow();
