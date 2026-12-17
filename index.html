@@ -177,6 +177,8 @@
   .evwhen select, #evDlg select { padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
   .carry { margin-top:12px; padding:12px 14px; border:1px dashed var(--line); border-radius:10px; font-size:14px; display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
   .carry button { padding:8px 14px; border:0; border-radius:10px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  .carry .cbtns { display:flex; gap:6px; }
+  .carry button.close { background:none; color:var(--muted); border:1px solid var(--line); font-weight:400; }
   .evrow input[type=text] { flex:1; min-width:140px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font:inherit; font-size:15px; }
   .evrow select { padding:6px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
   .evrow button { padding:0 16px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
@@ -878,8 +880,11 @@ function renderTodos() {
   $('todoWeek').innerHTML = donut(w.done, w.total);
   // 오늘을 볼 때, 오늘 전에 남은 할 일이 있으면 맨 밑에 한꺼번에 옮기기
   const left = todos.filter((x) => x.status === 'open' && x.date < t).length;
-  $('carry').innerHTML = todoDate === t && left
-    ? `<div class="carry"><span>오늘 이전의 할 일이 ${left}개 남아 있습니다. 오늘의 할 일로 이동할까요?</span><button id="carryBtn">이동하기</button></div>` : '';
+  // 닫기: 오늘·같은 개수일 동안 안 보임 (남은 할 일이 늘면 다시 보임)
+  const carryKey = `${t}:${left}`;
+  $('carry').innerHTML = todoDate === t && left && localStorage.getItem('helloMe.carryClosed') !== carryKey
+    ? `<div class="carry"><span>오늘 이전의 할 일이 ${left}개 남아 있습니다. 오늘의 할 일로 이동할까요?</span><span class="cbtns"><button id="carryBtn">이동하기</button><button class="close" id="carryClose">닫기</button></span></div>` : '';
+  if ($('carryClose')) $('carryClose').onclick = () => { localStorage.setItem('helloMe.carryClosed', carryKey); $('carry').innerHTML = ''; };
   if ($('carryBtn')) $('carryBtn').onclick = async () => {
     const r = await local('/api/todos/carry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: t }) });
     const j = await r.json();
