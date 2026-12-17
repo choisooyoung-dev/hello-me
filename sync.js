@@ -8,7 +8,7 @@ const GD_FILE = 'hello-me.json';
 const GD_KEY = 'helloMe.gd';
 const GD_TOKEN = 'helloMe.gdToken'; // 탭을 닫으면 사라짐 (sessionStorage)
 
-// 「할 일 연결」(메뉴에서 켠 사람만): 내 드라이브에 LINK_FILE 하나를 만든다. drive.file 권한 = 이 앱이 만든 파일만.
+// 「할 일 연결」(기본 켜짐, 메뉴에서 끌 수 있음): 내 드라이브에 LINK_FILE 하나를 만든다. drive.file 권한 = 이 앱이 만든 파일만.
 //   파일 설명(description) = 받은 할 일. 다른 도구(Claude)가 쓰고 앱은 읽기만:
 //     { app: 'hello-me-inbox', rev, t: [[id, 'YYYY-MM-DD', '할 일'], …], rm: [지울 id, …] }
 //     rev 가 바뀌었을 때만 반영. 같은 id 는 날짜·글만 고치고 체크 상태는 그대로. 사용자가 지운 id 는 다시 넣지 않음.
@@ -24,6 +24,8 @@ const gd = {
   timer: null,
   note: '',
 };
+// 할 일 연결은 기본으로 켠다 (동기화를 누르면 권한 창이 한 번 더 뜨고, 그다음부터는 동기화만). 메뉴에서 끌 수 있다.
+if (gd.st.inbox === undefined) gd.st.inbox = true;
 const gdSave = () => localStorage.setItem(GD_KEY, JSON.stringify(gd.st));
 const gdHasToken = () => gd.token && gd.token.exp > Date.now() + 60e3 && (!gd.st.inbox || gd.token.file);
 
