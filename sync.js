@@ -3,31 +3,29 @@
 // 흐름: 「드라이브와 연결」 → 구글 로그인(토큰) → 드라이브 파일 받기 → mergeDb → 합친 결과를 이 브라우저와 드라이브에 저장.
 // 연결된 뒤에는 기록을 바꿀 때마다 잠시 뒤 다시 연결한다. 토큰은 1시간 뒤 끝나서, 그때는 위쪽 안내의 버튼을 다시 누른다.
 const GOOGLE_CLIENT_ID = '1035354821803-arjmn1b4jat05jtn8i5ag2dglkn36ja8.apps.googleusercontent.com'; // Google Cloud 에서 만든 웹 클라이언트 ID
-const GD_SCOPE = 'https://www.googleapis.com/auth/drive.appdata openid email';
+const GD_SCOPE = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file openid email';
 const GD_FILE = 'hello-me.json';
 const GD_KEY = 'helloMe.gd';
 const GD_TOKEN = 'helloMe.gdToken'; // 탭을 닫으면 사라짐 (sessionStorage)
 
-// 「할 일 연결」(기본 켜짐, 메뉴에서 끌 수 있음): 내 드라이브에 LINK_FILE 하나를 만든다. drive.file 권한 = 이 앱이 만든 파일만.
+// 할 일 파일: 동기화할 때 내 드라이브에 LINK_FILE 하나를 같이 맞춘다. drive.file 권한 = 이 앱이 만든 파일만 (허용 안 하면 이 부분만 건너뜀).
 //   파일 설명(description) = 받은 할 일. 다른 도구(Claude)가 쓰고 앱은 읽기만:
 //     { app: 'hello-me-inbox', rev, t: [[id, 'YYYY-MM-DD', '할 일'], …], rm: [지울 id, …] }
 //     rev 가 바뀌었을 때만 반영. 같은 id 는 날짜·글만 고치고 체크 상태는 그대로. 사용자가 지운 id 는 다시 넣지 않음.
 //   파일 내용 = 보낸 할 일 상태. 앱이 쓰고 다른 도구가 읽음: { app: 'hello-me-outbox', at, todos: [{ id, date, time, status, text, at }] } (최근 60일부터)
 const GD_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-const LINK_FILE = 'Hello, Me 할 일 연결.json';
+const LINK_FILE = 'Hello, Me 할 일.json';
 
 const gd = {
-  st: JSON.parse(localStorage.getItem(GD_KEY) || '{}'), // { on, email, fileId, last, dirty, inbox, linkId, inboxRev, outSig }
-  token: JSON.parse(sessionStorage.getItem(GD_TOKEN) || 'null'), // { v, exp, file }
+  st: JSON.parse(localStorage.getItem(GD_KEY) || '{}'), // { on, email, fileId, last, dirty, linkId, inboxRev, outSig }
+  token: JSON.parse(sessionStorage.getItem(GD_TOKEN) || 'null'), // { v, exp, file } (file: 할 일 파일 권한을 받았는지. 없는 예전 토큰은 다시 받는다)
   busy: false,
   syncedThisTab: false,
   timer: null,
   note: '',
 };
-// 할 일 연결은 기본으로 켠다 (동기화를 누르면 권한 창이 한 번 더 뜨고, 그다음부터는 동기화만). 메뉴에서 끌 수 있다.
-if (gd.st.inbox === undefined) gd.st.inbox = true;
 const gdSave = () => localStorage.setItem(GD_KEY, JSON.stringify(gd.st));
-const gdHasToken = () => gd.token && gd.token.exp > Date.now() + 60e3 && (!gd.st.inbox || gd.token.file);
+const gdHasToken = () => gd.token && gd.token.exp > Date.now() + 60e3 && gd.token.file !== undefined;
 
 function gdLoadLib() {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
@@ -49,14 +47,12 @@ function gdGetToken() {
   return new Promise((ok, bad) => {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
-      scope: GD_SCOPE + (gd.st.inbox ? ' ' + GD_FILE_SCOPE : ''),
+      scope: GD_SCOPE,
       login_hint: gd.st.email || undefined,
       callback: (r) => {
         if (r.error) return bad(new Error(r.error === 'access_denied' ? '구글 연결을 취소했어요' : r.error));
         if (!google.accounts.oauth2.hasGrantedAllScopes(r, 'https://www.googleapis.com/auth/drive.appdata')) return bad(new Error('드라이브 권한을 허용해야 동기화할 수 있어요'));
         const file = google.accounts.oauth2.hasGrantedAllScopes(r, GD_FILE_SCOPE);
-        // 할 일 연결 권한을 빼고 허용했으면 그 기능만 끈다 (동기화는 그대로)
-        if (gd.st.inbox && !file) { gd.st.inbox = false; gdSave(); gd.note = '할 일 연결은 권한이 없어서 껐어요'; }
         gd.token = { v: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, file };
         sessionStorage.setItem(GD_TOKEN, JSON.stringify(gd.token));
         ok(gd.token.v);
@@ -101,7 +97,7 @@ async function gdUpload(data) {
   gd.st.fileId = j.id;
 }
 
-// ── 할 일 연결 (LINK_FILE) ──
+// ── 할 일 파일 (LINK_FILE) ──
 async function gdLinkId() {
   if (gd.st.linkId) return gd.st.linkId;
   const q = encodeURIComponent(`name='${LINK_FILE}' and trashed=false`);
@@ -158,7 +154,7 @@ async function gdWriteOutbox() {
   gd.st.outSig = sig;
 }
 
-// 연결: 받기 → 합치기 → (할 일 연결) → 올리기
+// 연결: 받기 → 합치기 → 할 일 파일 → 올리기
 async function gdSync({ interactive = false } = {}) {
   if (gd.busy) return;
   if (!gdHasToken() && !interactive) { gdShow(); return; }
@@ -180,15 +176,15 @@ async function gdSync({ interactive = false } = {}) {
     let changedHere = JSON.stringify(merged) !== JSON.stringify(db);
     replaceDb(merged);
     let linkErr = null;
-    if (gd.st.inbox) {
+    if (gd.token.file) {
       try {
         const n = applyInbox(await gdReadInbox());
         if (n) { changedHere = true; gd.note = `받은 할 일 ${n}개 반영`; }
       } catch (e) { linkErr = e; }
     }
     await gdUpload(db);
-    if (gd.st.inbox && !linkErr) { try { await gdWriteOutbox(); } catch (e) { linkErr = e; } }
-    if (linkErr) gd.note = '할 일 연결 실패: ' + linkErr.message;
+    if (gd.token.file && !linkErr) { try { await gdWriteOutbox(); } catch (e) { linkErr = e; } }
+    if (linkErr) gd.note = '할 일 파일 오류: ' + linkErr.message;
     Object.assign(gd.st, { on: true, last: Date.now(), dirty: false });
     gdSave();
     gd.syncedThisTab = true;
@@ -210,12 +206,6 @@ window.onDbChanged = () => {
 // 다른 기기에서 쓴 것을 받으려고, 화면으로 돌아오면 (토큰이 있을 때만) 다시 연결한다
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && gd.st.on && gdHasToken()) gdSync(); });
 
-// 메뉴의 「할 일 연결」 체크. 켜면 바로 동기화 (권한 창이 한 번 더 뜸 — 클릭 안에서 불러야 함)
-function gdSetInbox(on) {
-  gd.st.inbox = on; gd.note = ''; gdSave();
-  if (on) gdSync({ interactive: true }); else gdShow();
-}
-
 function gdDisconnect() {
   if (gd.token) { try { google.accounts.oauth2.revoke(gd.token.v, () => {}); } catch {} }
   gd.token = null; sessionStorage.removeItem(GD_TOKEN);
@@ -236,8 +226,6 @@ function gdShow(busyText, err) {
     : '구글 계정으로 연결하면 PC와 휴대폰에서 같은 기록을 볼 수 있어요.';
   $('gdConnect').hidden = on || !GOOGLE_CLIENT_ID;
   $('gdSyncBtn').hidden = $('gdOff').hidden = !on;
-  $('gdInboxRow').hidden = !on;
-  $('gdInbox').checked = !!gd.st.inbox;
   $('gdMsg').textContent = busyText || (err ? '실패: ' + err : gd.note);
   $('gdMsg').hidden = !$('gdMsg').textContent; // 빈 줄이 아래 여백을 만들지 않게
   // 위쪽 안내: 연결돼 있는데 이 탭에서 아직 동기화 안 했거나, 동기화 못 한 변경이 있고 토큰이 없을 때

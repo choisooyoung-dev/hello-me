@@ -106,8 +106,6 @@
   .menurow { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--line); border-radius:10px; padding:8px 8px 8px 14px; }
   .menusec { border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
   .menusec h3 { margin:0 0 6px; font-size:14px; }
-  .inboxrow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:12px; font-size:14px; }
-  .inboxrow .muted { font-size:12px; }
   .seg { display:flex; gap:4px; }
   .seg button { border:1px solid var(--line); background:var(--card); color:var(--muted); border-radius:8px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; }
   .seg button.on { color:var(--accent); border-color:var(--accent); }
@@ -269,7 +267,6 @@
           <button class="sub2" id="gdSyncBtn" hidden>지금 동기화</button>
           <button class="sub2" id="gdOff" hidden>연결 끊기</button>
         </div>
-        <label class="inboxrow" id="gdInboxRow" hidden><input type="checkbox" id="gdInbox"> 할 일 연결 <span class="muted">(내 드라이브 「Hello, Me 할 일 연결.json」)</span></label>
         <p class="muted" id="gdLast" style="margin:12px 0 0;font-size:13px;text-align:right" hidden></p>
         <div class="msg" id="gdMsg" hidden></div>
       </div>
@@ -357,7 +354,7 @@
 </main>
 
 <script src="store.js?v=a7f8ed9e"></script>
-<script src="sync.js?v=79c711be"></script>
+<script src="sync.js?v=e34f30ad"></script>
 <script>
 const MOODS = [
   { e: '😄', name: '아주 좋음', v: 5 },
@@ -1127,7 +1124,6 @@ for (const [btn, sec] of Object.entries(TABS)) {
 }
 window.helloRefresh = () => Promise.all([load(), loadTodos(), loadTags()]);
 $('gdConnect').onclick = $('gdSyncBtn').onclick = $('syncGo').onclick = () => gdSync({ interactive: true });
-$('gdInbox').onchange = (ev) => gdSetInbox(ev.target.checked);
 $('gdOff').onclick = () => { if (confirm('구글 드라이브 연결을 끊을까요? 이 브라우저의 기록과 드라이브의 기록은 그대로 남아요.')) gdDisconnect(); };
 gdShow();
 // 메뉴를 열면 구글 로그인 라이브러리를 미리 불러 둔다 (「구글로 연결」을 누른 순간 바로 창을 열 수 있게)
