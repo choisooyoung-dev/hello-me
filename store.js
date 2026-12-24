@@ -198,8 +198,20 @@ function importJson(text) {
   if (!j || !Array.isArray(j.entries) || !Array.isArray(j.todos)) throw new Error('Hello, Me 파일이 아니에요');
   const okId = (id) => typeof id === 'string' && /^[\w.-]{1,64}$/.test(id) && !have.has(id) && !!have.add(id);
   const have = new Set([...db.entries, ...db.todos, ...db.events].map((x) => x.id));
+  const before = new Map(db.todos.map((x) => [x.id, x]));
   let n = 0;
   const u = stamp();
+  // 이미 있는 할 일: 파일 쪽 u 가 더 늦으면 날짜·글만 바꾼다 (체크 상태는 그대로). 다른 도구가 날짜를 옮길 때 쓴다.
+  for (const t of j.todos) {
+    const x = before.get(t.id);
+    if (!x || !(Number(t.u) > (x.u || 0))) continue;
+    try { const d = checkDate(t.date), tx = cleanText(t.text, ' '); if (tx && (x.date !== d || x.text !== tx)) { x.date = d; x.text = tx; x.u = u; n++; } } catch {}
+  }
+  // 지운 할 일: gone = { id: 지운 시각 } 이 그 할 일의 u 보다 늦으면 지운다
+  for (const [id, at] of Object.entries(j.gone && typeof j.gone === 'object' ? j.gone : {})) {
+    const x = before.get(id);
+    if (x && Number(at) > (x.u || 0)) { db.todos.splice(db.todos.indexOf(x), 1); db.gone[id] = u; n++; }
+  }
   for (const e of j.entries) if (okId(e.id)) { try { db.entries.push({ id: e.id, ...validate({ ...e, text: String(e.text || '').replace(/<br>/g, '\n') }), u }); n++; } catch {} }
   for (const t of j.todos) if (okId(t.id) && TODO_ST[t.status]) { db.todos.push({ id: t.id, seq: Number(t.seq) || Date.now(), date: checkDate(t.date), status: t.status, time: /^\d\d:\d\d$/.test(t.time) ? t.time : '', text: cleanText(t.text, ' '), at: /^\d\d:\d\d$/.test(t.at) ? t.at : '', u }); n++; }
   for (const v of j.events || []) if (okId(v.id)) { try { db.events.push({ id: v.id, ...checkEvent(v), u }); n++; } catch {} }
