@@ -201,16 +201,16 @@ function importJson(text) {
   const before = new Map(db.todos.map((x) => [x.id, x]));
   let n = 0;
   const u = stamp();
-  // 이미 있는 할 일: 파일 쪽 u 가 더 늦으면 날짜·글만 바꾼다 (체크 상태는 그대로). 다른 도구가 날짜를 옮길 때 쓴다.
+  // 이미 있는 할 일: 파일 쪽 u 가 더 늦으면 날짜·글만 바꾼다 (이미 체크한 것은 건드리지 않는다). 다른 도구가 날짜를 옮길 때 쓴다.
   for (const t of j.todos) {
     const x = before.get(t.id);
-    if (!x || !(Number(t.u) > (x.u || 0))) continue;
+    if (!x || x.status !== 'open' || !(Number(t.u) > (x.u || 0))) continue;
     try { const d = checkDate(t.date), tx = cleanText(t.text, ' '); if (tx && (x.date !== d || x.text !== tx)) { x.date = d; x.text = tx; x.u = u; n++; } } catch {}
   }
   // 지운 할 일: gone = { id: 지운 시각 } 이 그 할 일의 u 보다 늦으면 지운다
   for (const [id, at] of Object.entries(j.gone && typeof j.gone === 'object' ? j.gone : {})) {
     const x = before.get(id);
-    if (x && Number(at) > (x.u || 0)) { db.todos.splice(db.todos.indexOf(x), 1); db.gone[id] = u; n++; }
+    if (x && x.status === 'open' && Number(at) > (x.u || 0)) { db.todos.splice(db.todos.indexOf(x), 1); db.gone[id] = u; n++; }
   }
   for (const e of j.entries) if (okId(e.id)) { try { db.entries.push({ id: e.id, ...validate({ ...e, text: String(e.text || '').replace(/<br>/g, '\n') }), u }); n++; } catch {} }
   for (const t of j.todos) if (okId(t.id) && TODO_ST[t.status]) { db.todos.push({ id: t.id, seq: Number(t.seq) || Date.now(), date: checkDate(t.date), status: t.status, time: /^\d\d:\d\d$/.test(t.time) ? t.time : '', text: cleanText(t.text, ' '), at: /^\d\d:\d\d$/.test(t.at) ? t.at : '', u }); n++; }
