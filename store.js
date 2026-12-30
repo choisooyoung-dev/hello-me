@@ -201,11 +201,11 @@ function importJson(text) {
   const before = new Map(db.todos.map((x) => [x.id, x]));
   let n = 0;
   const u = stamp();
-  // 이미 있는 할 일: 파일 쪽 u 가 더 늦으면 날짜·글만 바꾼다 (이미 체크한 것은 건드리지 않는다). 다른 도구가 날짜를 옮길 때 쓴다.
+  // 이미 있는 할 일: 파일 쪽 u 가 더 늦으면 날짜·글·체크를 바꾼다 (앱에서 이미 체크한 것은 건드리지 않는다). 다른 도구가 날짜를 옮길 때 쓴다.
   for (const t of j.todos) {
     const x = before.get(t.id);
     if (!x || x.status !== 'open' || !(Number(t.u) > (x.u || 0))) continue;
-    try { const d = checkDate(t.date), tx = cleanText(t.text, ' '); if (tx && (x.date !== d || x.text !== tx)) { x.date = d; x.text = tx; x.u = u; n++; } } catch {}
+    try { const d = checkDate(t.date), tx = cleanText(t.text, ' '); const st = TODO_ST[t.status] ? t.status : x.status; if (tx && (x.date !== d || x.text !== tx || x.status !== st)) { x.date = d; x.text = tx; if (x.status !== st) { x.status = st; x.at = /^\d\d:\d\d$/.test(t.at) ? t.at : ''; } x.u = u; n++; } } catch {}
   }
   // 지운 할 일: gone = { id: 지운 시각 } 이 그 할 일의 u 보다 늦으면 지운다
   for (const [id, at] of Object.entries(j.gone && typeof j.gone === 'object' ? j.gone : {})) {
